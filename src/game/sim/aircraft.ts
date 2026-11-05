@@ -38,9 +38,9 @@ export const AIRFRAME = {
   staticThrust: 16000, // N
   engineSpool: 2.5, // 1/s throttle response
   // Lift / drag
-  CL0: 0.15,
+  CL0: 0.2,
   CLalpha: 5.0, // per rad
-  CLmax: 1.55,
+  CLmax: 1.75,
   CLmin: -1.05,
   CD0: 0.019,
   inducedK: 0.068,
@@ -48,7 +48,7 @@ export const AIRFRAME = {
   Cm0: 0.029, // trims to ~190 kt with the stick centred
   Cm_alpha: -0.8,
   Cm_q: -14,
-  Cm_elevator: 0.25, // per unit stick
+  Cm_elevator: 0.19, // per unit stick
   // Roll
   Cl_aileron: 0.055,
   Cl_p: -0.5,
@@ -56,10 +56,10 @@ export const AIRFRAME = {
   Cl_r: 0.12,
   // Yaw
   Cn_beta: 0.11, // weathercock stability
-  Cn_r: -0.16,
+  Cn_r: -0.4,
   Cn_p: -0.05, // adverse yaw from roll rate
   Cn_aileron: -0.006, // adverse yaw from aileron
-  Cn_rudder: 0.035,
+  Cn_rudder: 0.014,
   CY_beta: -0.6, // fuselage side force
   propDiskArea: 9.1, // m^2 (3.4 m propeller)
   tailInSlipstream: 0.6, // share of the slipstream that reaches the tail surfaces
