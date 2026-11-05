@@ -48,7 +48,7 @@ export const AIRFRAME = {
   Cm0: 0.008, // trims to ~190 kt with the stick centred
   Cm_alpha: -0.8,
   Cm_q: -14,
-  Cm_elevator: 0.21, // per unit stick (full stick sits just under the stall at cruise)
+  Cm_elevator: 0.2, // per unit stick (full stick sits just under the stall at cruise)
   Cm_stall: -0.12, // nose-down pitch break once the wing stalls
   // Roll
   Cl_aileron: 0.055,
