@@ -189,6 +189,38 @@
   }
 }
 
+/* Landing gear lever with three indicator lights (green = down and locked). */
+@utility hud-gear {
+  background: var(--hud-glass);
+  border: 1px solid var(--hud-line);
+  border-radius: var(--radius);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  box-shadow: 0 6px 18px oklch(0.1 0.02 245 / 0.25);
+  transition: transform 80ms ease, border-color 120ms ease;
+  &:active {
+    transform: scale(0.96);
+  }
+  &[data-state="down"] {
+    --gear-light: var(--hud-green);
+    border-color: oklch(0.86 0.17 145 / 0.5);
+  }
+  &[data-state="moving"] {
+    --gear-light: var(--hud-amber);
+  }
+  &[data-state="up"] {
+    --gear-light: oklch(0.95 0.02 90 / 0.18);
+  }
+}
+
+@utility hud-gear-light {
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  background: var(--gear-light, var(--hud-line));
+  box-shadow: 0 0 6px var(--gear-light, transparent);
+}
+
 /* Native range input styled as an instrument slider. */
 @utility hud-range {
   appearance: none;
