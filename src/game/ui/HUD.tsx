@@ -1,7 +1,7 @@
 import { Crosshair, Pause, Smartphone } from "lucide-react";
 import { useEffect, useRef, type PointerEvent as RPointerEvent } from "react";
 import { requestGyroPermission } from "../input/sensors";
-import { runtime } from "../runtime";
+import { runtime, toggleGear } from "../runtime";
 import { useGameUi } from "../settings";
 import { toKnots } from "../sim/aircraft";
 
@@ -10,6 +10,7 @@ function useLiveReadouts() {
   const speed = useRef<HTMLSpanElement>(null);
   const alt = useRef<HTMLSpanElement>(null);
   const stall = useRef<HTMLDivElement>(null);
+  const gear = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     let raf = 0;
     let last = 0;
@@ -24,11 +25,47 @@ function useLiveReadouts() {
       if (speed.current) speed.current.textContent = String(kt);
       if (alt.current) alt.current.textContent = String(m);
       if (stall.current) stall.current.hidden = !(ac.stall > 0.35 && !ac.crashed);
+      const g = gear.current;
+      if (g) {
+        const state = ac.gear >= 1 ? "down" : ac.gear <= 0 ? "up" : "moving";
+        if (g.dataset["state"] !== state || g.dataset["lever"] !== String(ac.gearDown)) {
+          g.dataset["state"] = state;
+          g.dataset["lever"] = String(ac.gearDown);
+          g.setAttribute("aria-pressed", String(ac.gearDown));
+          const label = g.querySelector("[data-gear-label]");
+          if (label) label.textContent = state === "moving" ? "Gear…" : state === "down" ? "Gear down" : "Gear up";
+        }
+      }
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, []);
-  return { speed, alt, stall };
+  return { speed, alt, stall, gear };
+}
+
+/** Landing gear lever: three lights like the real panel (green = down and locked). */
+function GearButton({ buttonRef }: { buttonRef: React.RefObject<HTMLButtonElement | null> }) {
+  return (
+    <button
+      ref={buttonRef}
+      type="button"
+      aria-label="Landing gear"
+      aria-pressed="true"
+      data-state="down"
+      data-lever="true"
+      className="hud-gear pointer-events-auto flex h-10 items-center gap-2 px-3"
+      onClick={toggleGear}
+    >
+      <span className="flex gap-1" aria-hidden>
+        <span className="hud-gear-light" />
+        <span className="hud-gear-light" />
+        <span className="hud-gear-light" />
+      </span>
+      <span data-gear-label className="hud-label text-hud-ink">
+        Gear down
+      </span>
+    </button>
+  );
 }
 
 function ThrottleLever() {
@@ -180,7 +217,7 @@ function SensorChip() {
 }
 
 export function HUD() {
-  const { speed, alt, stall } = useLiveReadouts();
+  const { speed, alt, stall, gear } = useLiveReadouts();
   const setPaused = useGameUi((s) => s.setPaused);
   const crashed = useGameUi((s) => s.crashed);
 
@@ -213,6 +250,11 @@ export function HUD() {
         <div className="absolute bottom-[96px] right-0 top-6 flex items-center gap-3">
           <Readout label="Altitude" unit="m" valueRef={alt} />
           <GunButton />
+        </div>
+
+        {/* Top right: landing gear lever */}
+        <div className="absolute right-0 top-0">
+          <GearButton buttonRef={gear} />
         </div>
 
         {/* Bottom corners: rudder pedals */}
