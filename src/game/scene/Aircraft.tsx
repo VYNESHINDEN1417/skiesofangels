@@ -86,6 +86,7 @@ export function AircraftModel() {
     const innerL = hinge("GearSmall.L", forward);
     const innerR = hinge("GearSmall.R", forward);
     const tail = hinge("GearTail", lateral);
+    const tailBone = findBone(scene, "GearTail");
 
     runtime.rig.surfaces = (e, a, r) => {
       elevL(e * MAX.elevator);
@@ -108,6 +109,8 @@ export function AircraftModel() {
       innerL(inner);
       innerR(-inner);
       tail(-ease(0.1, 0.8, up) * GEAR_SWING.tail);
+      // The tail wheel well is shallow in this model: tuck the wheel fully out of sight.
+      tailBone?.scale.setScalar(1 - 0.999 * ease(0.6, 0.9, up));
     };
     const raf = requestAnimationFrame(() =>
       document.querySelector("[data-game-root]")?.setAttribute("data-scene-ready", "1"),
