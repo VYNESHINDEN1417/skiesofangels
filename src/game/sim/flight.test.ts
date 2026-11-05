@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { RUNWAY } from "./terrain";
 import {
+  createAircraft,
   bankAngle,
   liftCoefficient,
   STALL_ALPHA,
@@ -87,6 +89,25 @@ describe("takeoff", () => {
     });
     expect(s.crashed).toBeNull();
     expect(s.pos.y - startY).toBeGreaterThan(50);
+  });
+});
+
+describe("landing", () => {
+  it("touches down on the runway and brakes to a stop at idle", () => {
+    const s = createAircraft({ x: 0, y: RUNWAY.height + 45, z: -1600 }, 0, 0.05, 62);
+    s.engine = 0.3;
+    let touched = false;
+    for (let t = 0; t < 70 && !s.crashed; t += H) {
+      const agl = s.pos.y - RUNWAY.height;
+      let pitch = Math.max(-1, Math.min(1, ((agl > 8 ? -3.5 : -1.2) - s.vel.y) * 0.08 + (agl < 8 ? 0.12 : 0) + s.w.x * 0.4));
+      if (s.onGround) touched = true;
+      if (touched) pitch = 0.3;
+      stepAircraft(s, { pitch, roll: 0, yaw: 0, throttle: touched ? 0 : 0.28, assist: true }, WORLD, H);
+    }
+    expect(s.crashed).toBeNull();
+    expect(touched).toBe(true);
+    expect(s.airspeed).toBeLessThan(1);
+    expect(Math.abs(s.pos.z)).toBeLessThan(RUNWAY.halfLength);
   });
 });
 
