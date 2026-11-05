@@ -49,6 +49,7 @@ function useDevHooks() {
       air(alt = 600) {
         resetAircraft(spawnInAir(alt, 120));
         useGameUi.getState().setThrottle(0.7);
+        useGameUi.getState().setInMenu(false);
       },
       /** Place the aircraft anywhere: heading in degrees (0 = +Z). */
       place(x: number, z: number, alt: number, headingDeg = 0, speed = 120) {
@@ -56,6 +57,7 @@ function useDevHooks() {
         s.engine = 0.7;
         resetAircraft(s);
         useGameUi.getState().setThrottle(0.7);
+        useGameUi.getState().setInMenu(false);
       },
       renderInfo: () => (window as unknown as { __renderInfo?: () => unknown }).__renderInfo?.(),
     };
