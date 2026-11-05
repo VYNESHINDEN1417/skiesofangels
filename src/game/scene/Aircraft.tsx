@@ -107,7 +107,7 @@ export function AircraftModel() {
       doorR(Math.min(leg, GEAR_SWING.door));
       innerL(inner);
       innerR(-inner);
-      tail(ease(0.1, 0.8, up) * GEAR_SWING.tail);
+      tail(-ease(0.1, 0.8, up) * GEAR_SWING.tail);
     };
     const raf = requestAnimationFrame(() =>
       document.querySelector("[data-game-root]")?.setAttribute("data-scene-ready", "1"),
