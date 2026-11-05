@@ -33,7 +33,7 @@ export const AIRFRAME = {
   chord: 2.0, // m (mean aerodynamic chord)
   inertia: { pitch: 9000, yaw: 15000, roll: 6000 }, // kg m^2
   // Engine & propeller
-  power: 1.3e6, // W at full throttle
+  power: 2.45e6, // W at full throttle: level top speed ~450 mph (~390 kt) at sea level
   propEfficiency: 0.85,
   staticThrust: 16000, // N
   engineSpool: 2.5, // 1/s throttle response
