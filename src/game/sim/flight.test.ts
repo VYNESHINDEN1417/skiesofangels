@@ -100,8 +100,10 @@ describe("landing", () => {
     for (let t = 0; t < 70 && !s.crashed; t += H) {
       const agl = s.pos.y - RUNWAY.height;
       let pitch = Math.max(-1, Math.min(1, ((agl > 8 ? -3.5 : -1.2) - s.vel.y) * 0.08 + (agl < 8 ? 0.12 : 0) + s.w.x * 0.4));
-      if (s.onGround) touched = true;
-      if (touched) pitch = 0.3;
+      if (s.onGround) {
+        touched = true;
+        pitch = 0.3;
+      }
       stepAircraft(s, { pitch, roll: 0, yaw: 0, throttle: touched ? 0 : 0.28, assist: true }, WORLD, H);
     }
     expect(s.crashed).toBeNull();
