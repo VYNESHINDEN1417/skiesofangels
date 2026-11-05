@@ -12,7 +12,7 @@ const CG = new THREE.Vector3(0, 0.75, 0.9);
 const DEG = Math.PI / 180;
 const MAX = { elevator: 24 * DEG, aileron: 18 * DEG, rudder: 25 * DEG };
 /** Gear travel (rad), from the rotation limits in the original .blend rig. */
-const GEAR_SWING = { main: 1.522, door: 1.431, inner: 1.642, tail: Number(globalThis.__TAIL ?? 1.6) };
+const GEAR_SWING = { main: 1.522, door: 1.431, inner: 1.642, tail: 1.6 };
 const ease = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
