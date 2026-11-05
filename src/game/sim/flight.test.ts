@@ -79,7 +79,12 @@ describe("takeoff", () => {
   it("gets airborne from the runway at full power", () => {
     const s = spawnOnRunway();
     const startY = s.pos.y;
-    run(s, 40, (st) => ({ pitch: st.airspeed < 45 ? -0.3 : 0.2 }));
+    // simple pilot: tail up early, then hold ~8° nose-up attitude
+    run(s, 40, (st) => {
+      const nose = Math.asin(qRotate(st.q, v3(0, 0, 1)).y);
+      if (st.airspeed < 40) return { pitch: -0.4 };
+      return { pitch: Math.max(-1, Math.min(1, (0.14 - nose) * 3 - st.w.x * -0.5)) };
+    });
     expect(s.crashed).toBeNull();
     expect(s.pos.y - startY).toBeGreaterThan(50);
   });
