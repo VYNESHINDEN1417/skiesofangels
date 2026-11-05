@@ -45,10 +45,10 @@ export const AIRFRAME = {
   CD0: 0.019,
   inducedK: 0.068,
   // Pitch
-  Cm0: 0.029, // trims to ~190 kt with the stick centred
+  Cm0: 0.008, // trims to ~190 kt with the stick centred
   Cm_alpha: -0.8,
   Cm_q: -14,
-  Cm_elevator: 0.19, // per unit stick
+  Cm_elevator: 0.21, // per unit stick
   // Roll
   Cl_aileron: 0.055,
   Cl_p: -0.5,
