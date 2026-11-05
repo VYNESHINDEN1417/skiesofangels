@@ -55,7 +55,7 @@ export function AircraftModel() {
     const hinge = (name: string, modelAxis: (qRel: THREE.Quaternion) => THREE.Vector3) => {
       const bone = findBone(scene, name);
       if (!bone) return () => {};
-      const rest = bone.quaternion.clone();
+      const rest: THREE.Quaternion = (bone.userData.rest ??= bone.quaternion.clone());
       const qRel = rootInv.clone().multiply(bone.getWorldQuaternion(new THREE.Quaternion()));
       const axis = modelAxis(qRel).applyQuaternion(qRel.clone().invert()).normalize();
       return (angle: number) => {
@@ -93,7 +93,8 @@ export function AircraftModel() {
       const parentBind = pi >= 0 ? sk.boneInverses[pi]!.clone() : new THREE.Matrix4();
       const down = new THREE.Quaternion();
       parentBind.multiply(bind).decompose(new THREE.Vector3(), down, new THREE.Vector3());
-      const up = bone.quaternion.clone();
+      // Remember the file's pose once: effects can re-run after the rig has moved the bone.
+      const up: THREE.Quaternion = (bone.userData.stowed ??= bone.quaternion.clone());
       return (t: number) => bone.quaternion.slerpQuaternions(up, down, t); // t: 1 = down
     };
     const legs = ["GearMain.L", "GearMain.R", "GearDoor.L", "GearDoor.R"].map(gearBone);
