@@ -48,7 +48,8 @@ export const AIRFRAME = {
   Cm0: 0.008, // trims to ~190 kt with the stick centred
   Cm_alpha: -0.8,
   Cm_q: -14,
-  Cm_elevator: 0.21, // per unit stick
+  Cm_elevator: 0.21, // per unit stick (full stick sits just under the stall at cruise)
+  Cm_stall: -0.12, // nose-down pitch break once the wing stalls
   // Roll
   Cl_aileron: 0.055,
   Cl_p: -0.5,
@@ -296,7 +297,7 @@ export function stepAircraft(s: AircraftState, c: Controls, world: WorldQuery, d
     qS * A.span * (A.Cl_aileron * s.aileron * (1 - 0.5 * stall) + A.Cl_beta * Math.sin(beta) + buffet) +
     dampRoll * (Clp * p + A.Cl_r * r);
   const M =
-    qS * A.chord * (A.Cm0 + A.Cm_alpha * Math.sin(alpha)) +
+    qS * A.chord * (A.Cm0 + A.Cm_alpha * Math.sin(alpha) + A.Cm_stall * stall * Math.sign(alpha)) +
     qCtrl * A.wingArea * A.chord * A.Cm_elevator * s.elevator +
     dampPitch * A.Cm_q * qr;
   const N =
