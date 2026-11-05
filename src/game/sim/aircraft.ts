@@ -61,7 +61,8 @@ export const AIRFRAME = {
   Cn_aileron: -0.006, // adverse yaw from aileron
   Cn_rudder: 0.035,
   CY_beta: -0.6, // fuselage side force
-  propwashQ: 3000, // Pa of slipstream over the tail at full throttle
+  propDiskArea: 9.1, // m^2 (3.4 m propeller)
+  tailInSlipstream: 0.6, // share of the slipstream that reaches the tail surfaces
   // Control surface actuator speed (units/s)
   surfaceRate: 5,
 };
@@ -284,7 +285,9 @@ export function stepAircraft(s: AircraftState, c: Controls, world: WorldQuery, d
 
   // --- Aerodynamic moments (conventional L, M, N) -------------------------
   const qS = qbar * A.wingArea;
-  const qCtrl = qbar + s.engine * A.propwashQ;
+  // Slipstream over the tail (momentum theory: dq = T / disc area) — strong
+  // when slow at high power, a small bonus at cruise speed.
+  const qCtrl = qbar + (A.tailInSlipstream * thrust) / A.propDiskArea;
   const dampRoll = 0.25 * rho * V * A.wingArea * A.span * A.span;
   const dampPitch = 0.25 * rho * V * A.wingArea * A.chord * A.chord;
   const Clp = A.Cl_p + 0.45 * stall; // wing loses roll damping in a stall
