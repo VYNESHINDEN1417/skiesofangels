@@ -8,3 +8,15 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+## Game architecture (Mustang Skies)
+
+- `src/game/sim/` is pure TypeScript (no React/three): flight model, terrain height, gyro maths, scatter, bullets. Keeps physics testable and separate from rendering.
+- The flight model is a 6-DOF force/moment sim with quaternion orientation stepped at a fixed 240 Hz in the single stepper (`src/game/scene/Stepper.tsx`); manoeuvres must emerge from it, never from canned animation. Tune the named constants in `AIRFRAME`/`GEAR`, not the equations.
+- Physics ground (`groundHeight`) interpolates the same 30 m triangle grid the near terrain LOD draws, so wheels sit on the visible surface; change both together.
+- Per-frame state lives in `src/game/runtime.ts` (mutable, outside React); zustand (`settings.ts`) holds only UI/settings, so HUD numbers are written to the DOM directly.
+- The chase camera in the stepper is the only camera; tilt input drives the aircraft, never the camera.
+- The P-51 GLB was converted from the user's `.blend` with Blender; bones (elevators, ailerons, rudder, spinner) are driven from sim surface positions. Credit north.star (CC BY 3.0) must stay visible.
+- Each world system is wrapped in `SafeBoundary` so one failure cannot take the game down.
+- Dev hooks (dev only): `window.__game` with `state`, `sim(seconds, controls)`, `air(alt)`, `place(x,z,alt,heading)`, `renderInfo()`; URL `?spawn=air&alt=700` starts airborne.
+- Flight/tilt rules are covered by `src/game/sim/flight.test.ts`; run `bunx vitest run` after changing physics or gyro maths.

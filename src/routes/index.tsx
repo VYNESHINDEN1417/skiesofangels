@@ -1,23 +1,23 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { GameRoot } from "@/game/GameRoot";
 
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
-  component: Index,
+  ssr: false,
+  head: () => ({
+    meta: [
+      { title: "Mustang Skies — P-51 Flight Game" },
+      {
+        name: "description",
+        content: "Fly a P-51 Mustang with tilt controls through a low-poly world of mountains, forests and lakes.",
+      },
+      { property: "og:title", content: "Mustang Skies — P-51 Flight Game" },
+      {
+        property: "og:description",
+        content: "Tilt your phone to fly a P-51 Mustang: loops, rolls, landings and mountain valleys.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: GameRoot,
 });
-
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
-  return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
-  );
-}
