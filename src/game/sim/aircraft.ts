@@ -56,7 +56,7 @@ export const AIRFRAME = {
   Cl_r: 0.12,
   // Yaw
   Cn_beta: 0.11, // weathercock stability
-  Cn_r: -0.4,
+  Cn_r: -0.55,
   Cn_p: -0.05, // adverse yaw from roll rate
   Cn_aileron: -0.006, // adverse yaw from aileron
   Cn_rudder: 0.014,
