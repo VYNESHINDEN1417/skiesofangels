@@ -69,15 +69,66 @@ describe("aerobatics emerge from physics", () => {
   it("pulling back from fast level flight goes over the top (loop)", () => {
     const s = spawnInAir(3000, 160);
     let minUpY = 1;
-    run(s, 8, (st) => {
+    run(s, 10, (st) => {
       minUpY = Math.min(minUpY, qRotate(st.q, v3(0, 1, 0)).y);
-      return { pitch: 0.6 };
+      return { pitch: 0.8 };
     }, SKY);
     expect(minUpY).toBeLessThan(-0.8);
   });
 });
 
+describe("rudder", () => {
+  it("full pedal gives a modest sideslip, and the nose settles once released (no wobble)", () => {
+    const s = spawnInAir(3000, 150 / 1.944);
+    let yaw = 0;
+    let maxBeta = 0;
+    let lateSwing = 0;
+    for (let t = 0; t < 7; t += H) {
+      const target = t < 2 ? 1 : 0;
+      yaw = target ? Math.min(1, yaw + 4 * H) : Math.max(0, yaw - 3.5 * H);
+      stepAircraft(s, { pitch: 0, roll: 0, yaw, throttle: 0.7, assist: false }, SKY, H);
+      maxBeta = Math.max(maxBeta, Math.abs(s.beta));
+      if (t > 4.5) lateSwing = Math.max(lateSwing, Math.abs(s.beta));
+    }
+    expect(maxBeta * 57.3).toBeLessThan(12); // was ~37° before the fix
+    expect(lateSwing * 57.3).toBeLessThan(1.5); // sideslip has died out 2.5 s after release
+  });
+});
+
+describe("split-S", () => {
+  it("rolling inverted and pulling full stick at 160 kt does not stall the wing", () => {
+    const s = spawnInAir(3000, 160 / 1.944);
+    run(s, 1.5, (st) => (qRotate(st.q, v3(0, 1, 0)).y > -0.95 ? { roll: 1 } : { roll: -st.w.z * 0.5 }), SKY);
+    let maxStall = 0;
+    run(s, 4, (st) => {
+      maxStall = Math.max(maxStall, st.stall);
+      return { pitch: 1 };
+    }, SKY);
+    expect(maxStall).toBeLessThan(0.35); // the HUD STALL warning threshold
+  });
+});
+
 describe("takeoff", () => {
+  it("lifts off at about 85 kt with firm back stick at full power", () => {
+    const s = spawnOnRunway();
+    const startY = s.pos.y;
+    let liftoffKt = 0;
+    for (let t = 0; t < 40 && !liftoffKt && !s.crashed; t += H) {
+      const kt = toKnots(s.airspeed);
+      stepAircraft(s, { pitch: kt < 55 ? -0.2 : 0.65, roll: 0, yaw: 0, throttle: 1, assist: true }, WORLD, H);
+      if (!s.onGround && s.pos.y - startY > 1) liftoffKt = kt;
+    }
+    expect(s.crashed).toBeNull();
+    expect(liftoffKt).toBeGreaterThan(80);
+    expect(liftoffKt).toBeLessThan(90);
+  });
+
+  it("full back stick on the takeoff roll does not tail-strike", () => {
+    const s = spawnOnRunway();
+    run(s, 25, () => ({ pitch: 1 }));
+    expect(s.crashed).toBeNull();
+  });
+
   it("gets airborne from the runway at full power", () => {
     const s = spawnOnRunway();
     const startY = s.pos.y;

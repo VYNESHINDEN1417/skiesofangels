@@ -38,17 +38,18 @@ export const AIRFRAME = {
   staticThrust: 16000, // N
   engineSpool: 2.5, // 1/s throttle response
   // Lift / drag
-  CL0: 0.15,
+  CL0: 0.3,
   CLalpha: 5.0, // per rad
-  CLmax: 1.55,
+  CLmax: 1.85,
   CLmin: -1.05,
   CD0: 0.019,
   inducedK: 0.068,
   // Pitch
-  Cm0: 0.029, // trims to ~190 kt with the stick centred
+  Cm0: 0.008, // trims to ~190 kt with the stick centred
   Cm_alpha: -0.8,
   Cm_q: -14,
-  Cm_elevator: 0.25, // per unit stick
+  Cm_elevator: 0.2, // per unit stick (full stick sits just under the stall at cruise)
+  Cm_stall: -0.12, // nose-down pitch break once the wing stalls
   // Roll
   Cl_aileron: 0.055,
   Cl_p: -0.5,
@@ -56,12 +57,13 @@ export const AIRFRAME = {
   Cl_r: 0.12,
   // Yaw
   Cn_beta: 0.11, // weathercock stability
-  Cn_r: -0.16,
+  Cn_r: -0.55,
   Cn_p: -0.05, // adverse yaw from roll rate
   Cn_aileron: -0.006, // adverse yaw from aileron
-  Cn_rudder: 0.035,
+  Cn_rudder: 0.014,
   CY_beta: -0.6, // fuselage side force
-  propwashQ: 3000, // Pa of slipstream over the tail at full throttle
+  propDiskArea: 9.1, // m^2 (3.4 m propeller)
+  tailInSlipstream: 0.6, // share of the slipstream that reaches the tail surfaces
   // Control surface actuator speed (units/s)
   surfaceRate: 5,
 };
@@ -95,8 +97,8 @@ export const CRASH_POINTS: V3[] = [
   v3(0, 0.2, -5.4), // tail cone
 ];
 
-export const STALL_ALPHA = (AIRFRAME.CLmax - AIRFRAME.CL0) / AIRFRAME.CLalpha; // ~0.28 rad
-const STALL_ALPHA_NEG = (AIRFRAME.CLmin - AIRFRAME.CL0) / AIRFRAME.CLalpha; // ~-0.24 rad
+export const STALL_ALPHA = (AIRFRAME.CLmax - AIRFRAME.CL0) / AIRFRAME.CLalpha; // ~0.31 rad (17.8°)
+const STALL_ALPHA_NEG = (AIRFRAME.CLmin - AIRFRAME.CL0) / AIRFRAME.CLalpha; // ~-0.27 rad
 
 export interface Controls {
   pitch: number; // -1..1, + nose up
@@ -284,7 +286,9 @@ export function stepAircraft(s: AircraftState, c: Controls, world: WorldQuery, d
 
   // --- Aerodynamic moments (conventional L, M, N) -------------------------
   const qS = qbar * A.wingArea;
-  const qCtrl = qbar + s.engine * A.propwashQ;
+  // Slipstream over the tail (momentum theory: dq = T / disc area) — strong
+  // when slow at high power, a small bonus at cruise speed.
+  const qCtrl = qbar + (A.tailInSlipstream * thrust) / A.propDiskArea;
   const dampRoll = 0.25 * rho * V * A.wingArea * A.span * A.span;
   const dampPitch = 0.25 * rho * V * A.wingArea * A.chord * A.chord;
   const Clp = A.Cl_p + 0.45 * stall; // wing loses roll damping in a stall
@@ -293,7 +297,7 @@ export function stepAircraft(s: AircraftState, c: Controls, world: WorldQuery, d
     qS * A.span * (A.Cl_aileron * s.aileron * (1 - 0.5 * stall) + A.Cl_beta * Math.sin(beta) + buffet) +
     dampRoll * (Clp * p + A.Cl_r * r);
   const M =
-    qS * A.chord * (A.Cm0 + A.Cm_alpha * Math.sin(alpha)) +
+    qS * A.chord * (A.Cm0 + A.Cm_alpha * Math.sin(alpha) + A.Cm_stall * stall * Math.sign(alpha)) +
     qCtrl * A.wingArea * A.chord * A.Cm_elevator * s.elevator +
     dampPitch * A.Cm_q * qr;
   const N =

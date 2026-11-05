@@ -8,6 +8,7 @@ import { stepAircraft } from "../sim/aircraft";
 import { updateBullets } from "../sim/bullets";
 import { DEFAULT_CALIBRATION, tiltToStick } from "../sim/gyro";
 import { clamp, moveTowards } from "../sim/math";
+import { orbitFollow } from "../sim/orbit";
 import { surfaceHeight } from "../sim/terrain";
 import { WORLD } from "../sim/world";
 import { SKY } from "./Atmosphere";
@@ -17,6 +18,9 @@ const H = 1 / 240;
 /** Chase camera: offset behind/above the aircraft (body axes), rotation lag. */
 const CAM_OFFSET = new THREE.Vector3(0, 3.4, -17.5);
 const CAM_LOOK = new THREE.Vector3(0, 1.6, 12);
+const CAM_LOOK_ORBIT = new THREE.Vector3(0, 1.2, 0);
+const AXIS_X = new THREE.Vector3(1, 0, 0);
+const AXIS_Y = new THREE.Vector3(0, 1, 0);
 const CAM_ROT_LAG = 4.2; // 1/s
 const CAM_MOMENTUM = 0.012; // s of velocity the camera trails by
 const CRASH_RESPAWN_S = 3;
@@ -63,7 +67,11 @@ export function Stepper({
     off: new THREE.Vector3(),
     look: new THREE.Vector3(),
     up: new THREE.Vector3(),
+    orbitQ: new THREE.Quaternion(),
+    pitchQ: new THREE.Quaternion(),
+    viewQ: new THREE.Quaternion(),
   });
+  const orbitShown = useRef({ yaw: 0, pitch: 0 });
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.1);
@@ -155,7 +163,12 @@ export function Stepper({
     } else if (!ui.paused) {
       camQ.current.slerp(t.acQ, 1 - Math.exp(-CAM_ROT_LAG * dt));
     }
-    t.off.copy(CAM_OFFSET).applyQuaternion(camQ.current);
+    // Swipe orbit: rotate the chase offset around the aircraft's own up/right axes.
+    orbitShown.current = orbitFollow(orbitShown.current, runtime.orbit, dt);
+    const o = orbitShown.current;
+    t.orbitQ.setFromAxisAngle(AXIS_Y, o.yaw).multiply(t.pitchQ.setFromAxisAngle(AXIS_X, o.pitch));
+    t.viewQ.copy(camQ.current).multiply(t.orbitQ);
+    t.off.copy(CAM_OFFSET).applyQuaternion(t.viewQ);
     camera.position.copy(t.acP).add(t.off);
     if (!ui.paused && !ac.crashed) {
       camera.position.x -= ac.vel.x * CAM_MOMENTUM;
@@ -164,9 +177,11 @@ export function Stepper({
     }
     const floor = surfaceHeight(camera.position.x, camera.position.z) + 2.5;
     if (camera.position.y < floor) camera.position.y = floor;
-    t.up.set(0, 1, 0).applyQuaternion(camQ.current);
+    t.up.set(0, 1, 0).applyQuaternion(t.viewQ);
     camera.up.copy(t.up);
-    t.look.copy(CAM_LOOK).applyQuaternion(camQ.current).add(t.acP);
+    // Default view looks a little ahead of the nose; once orbited, aim at the aircraft.
+    const orbitAmt = Math.min(1, Math.hypot(o.yaw, o.pitch) / 0.5);
+    t.look.copy(CAM_LOOK).lerp(CAM_LOOK_ORBIT, orbitAmt).applyQuaternion(camQ.current).add(t.acP);
     camera.lookAt(t.look);
 
     // ---- Sun follows the aircraft so its shadow stays sharp --------------
