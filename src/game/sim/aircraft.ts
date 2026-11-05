@@ -63,7 +63,7 @@ export const AIRFRAME = {
   Cn_rudder: 0.009,
   CY_beta: -6, // strong side force: the flight path follows the nose, so sideslip dies out fast
   propDiskArea: 9.1, // m^2 (3.4 m propeller)
-  tailInSlipstream: 0.2, // share of the slipstream that reaches the tail surfaces
+  tailInSlipstream: 0.4, // share of the slipstream that reaches the tail surfaces
   // Control surface actuator speed (units/s)
   surfaceRate: 5,
 };
