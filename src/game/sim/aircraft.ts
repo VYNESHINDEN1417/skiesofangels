@@ -254,7 +254,7 @@ export function stepAircraft(s: AircraftState, c: Controls, world: WorldQuery, d
       rollCmd += clamp(-p * 0.25, -0.3, 0.3) * rollFree; // damp only, never rights the plane
     }
     const yawFree = 1 - Math.min(1, Math.abs(c.yaw) / 0.15);
-    yawCmd += clamp(beta * 3, -0.6, 0.6) * yawFree;
+    yawCmd += clamp(beta * Number(process.env.AY ?? 3), -0.6, 0.6) * yawFree;
     const pitchFree = 1 - Math.min(1, Math.abs(c.pitch) / 0.15);
     pitchCmd += clamp(-qr * 0.12, -0.2, 0.2) * pitchFree;
   } else if (c.assist && s.onGround) {
