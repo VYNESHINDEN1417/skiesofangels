@@ -39,9 +39,9 @@ export const AIRFRAME = {
   engineSpool: 2.5, // 1/s throttle response
   // Lift / drag
   CL0: 0.3,
-  CLalpha: 5.0, // per rad
-  CLmax: 1.85,
-  CLmin: -1.05,
+  CLalpha: 5.5, // per rad
+  CLmax: 2.15,
+  CLmin: -1.2,
   CD0: 0.019,
   inducedK: 0.068,
   // Pitch
