@@ -101,12 +101,12 @@ export function AircraftModel() {
       const leg = ease(0, 0.8, up) * GEAR_SWING.main;
       const door = Math.min(leg, GEAR_SWING.door);
       const inner = ease(0.7, 1, up) * GEAR_SWING.inner;
-      gearL(-leg);
-      gearR(leg);
-      doorL(-door);
-      doorR(door);
-      innerL(inner);
-      innerR(-inner);
+      gearL(leg);
+      gearR(-leg);
+      doorL(door);
+      doorR(-door);
+      innerL(-inner);
+      innerR(inner);
       tail(-ease(0.1, 0.8, up) * GEAR_SWING.tail);
       // The tail wheel well is tiny: tuck the wheel away completely once it is inside.
       if (tailBone) tailBone.scale.setScalar(up > 0.85 ? 0.001 : 1);
