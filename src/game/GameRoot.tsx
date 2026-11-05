@@ -8,6 +8,7 @@ import { useGameUi } from "./settings";
 import { createAircraft, stepAircraft, type Controls } from "./sim/aircraft";
 import { spawnInAir, WORLD } from "./sim/world";
 import { HUD } from "./ui/HUD";
+import { MenuScreen } from "./ui/MenuScreen";
 import { OrbitPad } from "./ui/OrbitPad";
 import { PauseMenu } from "./ui/PauseMenu";
 
@@ -31,6 +32,7 @@ function useDevHooks() {
     if (params.get("spawn") === "air") {
       resetAircraft(spawnInAir(Number(params.get("alt") ?? 600), 120));
       useGameUi.getState().setThrottle(0.7);
+      useGameUi.getState().setInMenu(false);
     }
     (window as unknown as { __game: unknown }).__game = {
       runtime,
@@ -66,6 +68,7 @@ export function GameRoot() {
   useFirstTap();
   usePortraitPause();
   useDevHooks();
+  const inMenu = useGameUi((s) => s.inMenu);
 
   return (
     <main className="flex h-dvh w-screen items-center justify-center bg-background">
@@ -80,9 +83,15 @@ export function GameRoot() {
         >
           <GameCanvas />
         </SafeBoundary>
-        <OrbitPad />
-        <HUD />
-        <PauseMenu />
+        {inMenu ? (
+          <MenuScreen />
+        ) : (
+          <>
+            <OrbitPad />
+            <HUD />
+            <PauseMenu />
+          </>
+        )}
       </div>
       <div className="fixed inset-0 z-50 hidden flex-col items-center justify-center gap-4 bg-background p-8 text-center pointer-coarse:portrait:flex">
         <RotateCw className="h-12 w-12 text-hud-amber" />
