@@ -27,6 +27,8 @@ export const runtime = {
     roll: 0,
     lastEventAt: 0,
   },
+  /** Swipe-to-orbit offset around the aircraft (radians); double tap zeroes it. */
+  orbit: { yaw: 0, pitch: 0 },
   rig: {} as Rig,
   /** Point the world streams around (aircraft position). */
   focus: { x: 0, y: 0, z: 0 },
