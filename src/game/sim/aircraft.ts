@@ -72,6 +72,7 @@ export const GEAR = {
   rolling: 0.025,
   brake: 0.32,
   lateral: 0.9,
+  cornering: 6, // tyre side force per radian of slip, as a multiple of load
   tailSteer: 0.35, // rad at full pedal
   maxSinkRate: 7, // m/s — harder touchdowns break the gear
 };
@@ -257,7 +258,7 @@ export function stepAircraft(s: AircraftState, c: Controls, world: WorldQuery, d
   } else if (c.assist && s.onGround) {
     // Tail-draggers want to ground-loop; assist damps yaw rate with rudder.
     const yawFree = 1 - Math.min(1, Math.abs(c.yaw) / 0.15);
-    yawCmd += clamp(-r * 2.5, -0.8, 0.8) * yawFree;
+    yawCmd += clamp(beta * 6 - r * 1.5, -1, 1) * yawFree;
   }
   const rate = A.surfaceRate * dt;
   s.elevator = moveTowards(s.elevator, clamp(pitchCmd, -1, 1), rate);
@@ -343,7 +344,8 @@ export function stepAircraft(s: AircraftState, c: Controls, world: WorldQuery, d
       const braking = wheel.brake && c.throttle < 0.03;
       const muF = braking ? GEAR.brake : GEAR.rolling;
       const Ff = -clamp(vf * 9000, -muF * Fn, muF * Fn);
-      const Fs = -clamp(vs * 14000, -GEAR.lateral * Fn, GEAR.lateral * Fn);
+      const slip = Math.atan2(vs, Math.max(Math.abs(vf), 3));
+      const Fs = -clamp(slip * GEAR.cornering * Fn, -GEAR.lateral * Fn, GEAR.lateral * Fn);
       const Fc = add(add(scale(n, Fn), scale(fwd, Ff)), scale(side, Fs));
       addScaled(Fw, Fc, 1);
       addScaled(torqueWorld, cross(rw, Fc), 1);
