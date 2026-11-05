@@ -38,14 +38,14 @@ export const AIRFRAME = {
   staticThrust: 16000, // N
   engineSpool: 2.5, // 1/s throttle response
   // Lift / drag
-  CL0: 0.3,
+  CL0: -0.1, // with the high three-point attitude, sets liftoff at ~85 kt
   CLalpha: 5.5, // per rad
-  CLmax: 2.15,
-  CLmin: -1.2,
+  CLmax: 2.0,
+  CLmin: -1.5,
   CD0: 0.019,
   inducedK: 0.068,
   // Pitch
-  Cm0: 0.008, // trims to ~190 kt with the stick centred
+  Cm0: 0.057, // trims to ~190 kt with the stick centred
   Cm_alpha: -0.8,
   Cm_q: -30, // strong pitch damping: no porpoising after a pull
   Cm_elevator: 0.3, // per unit stick (full stick sits just under the stall at cruise)
