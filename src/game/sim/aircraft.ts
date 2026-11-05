@@ -27,11 +27,11 @@ import {
 
 /** Feel / airframe constants. Tune these, not the model. */
 export const AIRFRAME = {
-  mass: 4300, // kg
+  mass: 3800, // kg (lighter than a real P-51 so loops and turns are tighter)
   wingArea: 21.65, // m^2
   span: 11.28, // m
   chord: 2.0, // m (mean aerodynamic chord)
-  inertia: { pitch: 11000, yaw: 17000, roll: 7000 }, // kg m^2
+  inertia: { pitch: 9000, yaw: 15000, roll: 6000 }, // kg m^2
   // Engine & propeller
   power: 1.3e6, // W at full throttle
   propEfficiency: 0.85,
@@ -47,21 +47,21 @@ export const AIRFRAME = {
   // Pitch
   Cm0: 0.008, // trims to ~190 kt with the stick centred
   Cm_alpha: -0.8,
-  Cm_q: -14,
-  Cm_elevator: 0.2, // per unit stick (full stick sits just under the stall at cruise)
+  Cm_q: -30, // strong pitch damping: no porpoising after a pull
+  Cm_elevator: 0.3, // per unit stick (full stick sits just under the stall at cruise)
   Cm_stall: -0.12, // nose-down pitch break once the wing stalls
   // Roll
-  Cl_aileron: 0.055,
+  Cl_aileron: 0.075, // ~160 deg/s full-stick roll rate at 200 kt
   Cl_p: -0.5,
   Cl_beta: -0.07, // dihedral effect
   Cl_r: 0.12,
   // Yaw
-  Cn_beta: 0.11, // weathercock stability
-  Cn_r: -0.55,
+  Cn_beta: 0.03, // weak weathercock: the nose keeps the heading the rudder gave it
+  Cn_r: -1.5, // heavy yaw damping: no fishtailing
   Cn_p: -0.05, // adverse yaw from roll rate
   Cn_aileron: -0.006, // adverse yaw from aileron
-  Cn_rudder: 0.014,
-  CY_beta: -0.6, // fuselage side force
+  Cn_rudder: 0.009,
+  CY_beta: -6, // strong side force: the flight path follows the nose, so sideslip dies out fast
   propDiskArea: 9.1, // m^2 (3.4 m propeller)
   tailInSlipstream: 0.6, // share of the slipstream that reaches the tail surfaces
   // Control surface actuator speed (units/s)
@@ -254,7 +254,7 @@ export function stepAircraft(s: AircraftState, c: Controls, world: WorldQuery, d
       rollCmd += clamp(-p * 0.25, -0.3, 0.3) * rollFree; // damp only, never rights the plane
     }
     const yawFree = 1 - Math.min(1, Math.abs(c.yaw) / 0.15);
-    yawCmd += clamp(beta * Number(process.env.AY ?? 3), -0.6, 0.6) * yawFree;
+    yawCmd += clamp(beta * 0.5, -0.3, 0.3) * yawFree;
     const pitchFree = 1 - Math.min(1, Math.abs(c.pitch) / 0.15);
     pitchCmd += clamp(-qr * 0.12, -0.2, 0.2) * pitchFree;
   } else if (c.assist && s.onGround) {
