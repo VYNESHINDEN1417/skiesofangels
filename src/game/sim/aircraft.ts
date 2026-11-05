@@ -38,9 +38,9 @@ export const AIRFRAME = {
   staticThrust: 16000, // N
   engineSpool: 2.5, // 1/s throttle response
   // Lift / drag
-  CL0: 0.2,
+  CL0: 0.25,
   CLalpha: 5.0, // per rad
-  CLmax: 1.75,
+  CLmax: 1.8,
   CLmin: -1.05,
   CD0: 0.019,
   inducedK: 0.068,
