@@ -44,7 +44,7 @@ export function GameCanvas() {
     >
       <CameraRange far={far} />
       <color attach="background" args={[SKY.fog]} />
-      <fog attach="fog" args={[SKY.fog, view * 0.28, view * 0.97]} />
+      <fog attach="fog" args={[SKY.fog, view * 0.38, view * 0.98]} />
       <hemisphereLight args={["#dcefff", "#5f7d45", 1.15]} />
       <directionalLight
         key={shadowSize}
