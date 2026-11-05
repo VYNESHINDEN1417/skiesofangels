@@ -57,7 +57,7 @@ export function AircraftModel() {
     const hinge = (name: string, modelAxis: (qRel: THREE.Quaternion) => THREE.Vector3) => {
       const bone = findBone(scene, name);
       if (!bone) return () => {};
-      const rest: THREE.Quaternion = (bone.userData.rest ??= bone.quaternion.clone());
+      const rest: THREE.Quaternion = (bone.userData["rest"] ??= bone.quaternion.clone());
       const qRel = rootInv.clone().multiply(bone.getWorldQuaternion(new THREE.Quaternion()));
       const axis = modelAxis(qRel).applyQuaternion(qRel.clone().invert()).normalize();
       return (angle: number) => {
