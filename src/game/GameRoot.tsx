@@ -8,6 +8,7 @@ import { useGameUi } from "./settings";
 import { createAircraft, stepAircraft, type Controls } from "./sim/aircraft";
 import { spawnInAir, WORLD } from "./sim/world";
 import { HUD } from "./ui/HUD";
+import { OrbitPad } from "./ui/OrbitPad";
 import { PauseMenu } from "./ui/PauseMenu";
 
 /** Phones held upright pause the game and ask to rotate (landscape only). */
@@ -79,6 +80,7 @@ export function GameRoot() {
         >
           <GameCanvas />
         </SafeBoundary>
+        <OrbitPad />
         <HUD />
         <PauseMenu />
       </div>

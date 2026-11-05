@@ -12,7 +12,11 @@ export const ORBIT = {
 const TAU = Math.PI * 2;
 const wrap = (a: number) => ((((a + Math.PI) % TAU) + TAU) % TAU) - Math.PI;
 
-/** Swiping right swings the camera to the aircraft's right; swiping down raises it. */
+/**
+ * Swipes feel like grabbing the aircraft: swiping right turns its nose to the
+ * right on screen (camera swings to its left wing, yaw < 0); swiping down
+ * raises the camera above it (pitch > 0).
+ */
 export function orbitDrag(o: { yaw: number; pitch: number }, dxPx: number, dyPx: number) {
   return {
     yaw: wrap(o.yaw - dxPx * ORBIT.radPerPx),
