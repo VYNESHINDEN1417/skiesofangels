@@ -7,6 +7,8 @@ import { spawnOnRunway } from "./sim/world";
 export interface Rig {
   spinner?: (angle: number) => void;
   surfaces?: (elevator: number, aileron: number, rudder: number) => void;
+  /** Landing gear legs and doors; 1 = down and locked, 0 = stowed. */
+  gear?: (position: number) => void;
 }
 
 export const runtime = {
@@ -43,4 +45,10 @@ export function getAircraft(): AircraftState {
 export function resetAircraft(state?: AircraftState) {
   runtime.aircraft = state ?? spawnOnRunway();
   runtime.crashTimer = 0;
+}
+
+/** Flip the landing gear lever (the sim moves the gear and refuses to raise it on the ground). */
+export function toggleGear() {
+  const ac = getAircraft();
+  if (!ac.crashed) ac.gearDown = !ac.gearDown;
 }

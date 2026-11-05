@@ -152,6 +152,7 @@ export function Stepper({
     }
     runtime.rig.surfaces?.(ac.elevator, ac.aileron, ac.rudder);
     runtime.rig.spinner?.(ac.propAngle);
+    runtime.rig.gear?.(ac.gear);
     runtime.focus.x = ac.pos.x;
     runtime.focus.y = ac.pos.y;
     runtime.focus.z = ac.pos.z;

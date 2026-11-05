@@ -126,6 +126,10 @@ export function useKeyboard() {
         ui.setPaused(!ui.paused);
         return;
       }
+      if (e.code === "KeyG" && !e.repeat) {
+        if (!useGameUi.getState().paused) toggleGear();
+        return;
+      }
       if (GAME_KEYS.has(e.code)) e.preventDefault();
       runtime.input.keys.add(e.code);
     };
