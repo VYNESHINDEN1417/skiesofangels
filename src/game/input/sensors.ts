@@ -1,6 +1,6 @@
 // Browser-side input wiring: tilt sensor, keyboard, first-tap fullscreen.
 import { useEffect } from "react";
-import { runtime } from "../runtime";
+import { runtime, toggleGear } from "../runtime";
 import { useGameUi, useSettings } from "../settings";
 import { gravityInScreen, lowPass, tiltAngles, type Vec } from "../sim/gyro";
 
