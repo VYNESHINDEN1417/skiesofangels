@@ -1,6 +1,6 @@
 // Browser-side input wiring: tilt sensor, keyboard, first-tap fullscreen.
 import { useEffect } from "react";
-import { runtime } from "../runtime";
+import { runtime, toggleGear } from "../runtime";
 import { useGameUi, useSettings } from "../settings";
 import { gravityInScreen, lowPass, tiltAngles, type Vec } from "../sim/gyro";
 
@@ -124,6 +124,10 @@ export function useKeyboard() {
       if (e.code === "Escape" || e.code === "KeyP") {
         const ui = useGameUi.getState();
         ui.setPaused(!ui.paused);
+        return;
+      }
+      if (e.code === "KeyG" && !e.repeat) {
+        if (!useGameUi.getState().paused) toggleGear();
         return;
       }
       if (GAME_KEYS.has(e.code)) e.preventDefault();

@@ -11,6 +11,12 @@ const CG = new THREE.Vector3(0, 0.75, 0.9);
 
 const DEG = Math.PI / 180;
 const MAX = { elevator: 24 * DEG, aileron: 18 * DEG, rudder: 25 * DEG };
+/** Gear travel (rad), from the rotation limits in the original .blend rig. */
+const GEAR_SWING = { main: 1.522, door: 1.431, inner: 1.642, tail: 1.6 };
+const ease = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
 
 useGLTF.preload(p51Model.url);
 
@@ -51,7 +57,7 @@ export function AircraftModel() {
     const hinge = (name: string, modelAxis: (qRel: THREE.Quaternion) => THREE.Vector3) => {
       const bone = findBone(scene, name);
       if (!bone) return () => {};
-      const rest = bone.quaternion.clone();
+      const rest: THREE.Quaternion = (bone.userData.rest ??= bone.quaternion.clone());
       const qRel = rootInv.clone().multiply(bone.getWorldQuaternion(new THREE.Quaternion()));
       const axis = modelAxis(qRel).applyQuaternion(qRel.clone().invert()).normalize();
       return (angle: number) => {
@@ -72,6 +78,15 @@ export function AircraftModel() {
     const ailR = hinge("Aileron.R", lateral);
     const rudder = hinge("Rudder", vertical);
     const spinner = hinge("Spinner", forward);
+    // Main legs fold inward about the fore-aft axis; the inner doors close after them.
+    const gearL = hinge("GearMain.L", forward);
+    const gearR = hinge("GearMain.R", forward);
+    const doorL = hinge("GearDoor.L", forward);
+    const doorR = hinge("GearDoor.R", forward);
+    const innerL = hinge("GearSmall.L", forward);
+    const innerR = hinge("GearSmall.R", forward);
+    const tail = hinge("GearTail", lateral);
+    const tailBone = findBone(scene, "GearTail");
 
     runtime.rig.surfaces = (e, a, r) => {
       elevL(e * MAX.elevator);
@@ -81,6 +96,22 @@ export function AircraftModel() {
       rudder(r * MAX.rudder);
     };
     runtime.rig.spinner = spinner;
+    runtime.rig.gear = (position) => {
+      // Retracting: legs fold first, then the inner doors close behind them
+      // (and open first when the gear comes down).
+      const up = 1 - position;
+      const leg = ease(0, 0.8, up) * GEAR_SWING.main;
+      const inner = ease(0.7, 1, up) * GEAR_SWING.inner;
+      gearL(-leg);
+      gearR(leg);
+      doorL(-Math.min(leg, GEAR_SWING.door));
+      doorR(Math.min(leg, GEAR_SWING.door));
+      innerL(inner);
+      innerR(-inner);
+      tail(-ease(0.1, 0.8, up) * GEAR_SWING.tail);
+      // The tail wheel well is shallow in this model: tuck the wheel fully out of sight.
+      tailBone?.scale.setScalar(1 - 0.999 * ease(0.6, 0.9, up));
+    };
     const raf = requestAnimationFrame(() =>
       document.querySelector("[data-game-root]")?.setAttribute("data-scene-ready", "1"),
     );

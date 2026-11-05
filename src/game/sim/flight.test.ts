@@ -57,7 +57,8 @@ describe("aerobatics emerge from physics", () => {
 
   it("can hold inverted flight with forward stick", () => {
     const s = spawnInAir(3000, 140);
-    run(s, 1.4, () => ({ roll: 1 }), SKY);
+    for (let t = 0; t < 3 && qRotate(s.q, v3(0, 1, 0)).y > -0.9; t += H)
+      stepAircraft(s, { pitch: 0, roll: 1, yaw: 0, throttle: 1, assist: false }, SKY, H);
     run(s, 0.6, (st) => ({ roll: -st.w.z * 0.5 }), SKY);
     const startAlt = s.pos.y;
     run(s, 6, (st) => ({ pitch: -0.45, roll: -st.w.z * 0.5 }), SKY);
@@ -74,6 +75,47 @@ describe("aerobatics emerge from physics", () => {
       return { pitch: 0.8 };
     }, SKY);
     expect(minUpY).toBeLessThan(-0.8);
+  });
+
+  it("a full-stick loop from 220 kt is tight (under 14 s) and never stalls", () => {
+    const s = spawnInAir(1000, 220 / 1.944);
+    let turned = 0;
+    let maxStall = 0;
+    let last = qRotate(s.q, v3(0, 0, 1));
+    let t = 0;
+    for (; t < 20 && turned < 2 * Math.PI; t += H) {
+      stepAircraft(s, { pitch: 1, roll: 0, yaw: 0, throttle: 1, assist: false }, SKY, H);
+      const f = qRotate(s.q, v3(0, 0, 1));
+      turned += Math.acos(Math.min(1, f.x * last.x + f.y * last.y + f.z * last.z));
+      last = f;
+      maxStall = Math.max(maxStall, s.stall);
+    }
+    expect(t).toBeLessThan(14);
+    expect(maxStall).toBeLessThan(0.35);
+  });
+
+  it("full aileron rolls at 140 deg/s or more at 200 kt", () => {
+    const s = spawnInAir(1000, 200 / 1.944);
+    let maxP = 0;
+    run(s, 2, (st) => {
+      maxP = Math.max(maxP, st.w.z);
+      return { roll: 1 };
+    }, SKY);
+    expect(maxP * 57.3).toBeGreaterThan(140);
+  });
+
+  it("does not porpoise after a pull: the nose settles without bouncing", () => {
+    const s = spawnInAir(1000, 200 / 1.944);
+    run(s, 1, () => ({ pitch: 0.5, throttle: 0.8 }), SKY);
+    const alphas: number[] = [];
+    run(s, 4, (st) => {
+      alphas.push(st.alpha);
+      return { throttle: 0.8 };
+    }, SKY);
+    const settled = alphas.at(-1)!;
+    let crossings = 0;
+    for (let i = 1; i < alphas.length; i++) if ((alphas[i]! - settled) * (alphas[i - 1]! - settled) < 0) crossings++;
+    expect(crossings).toBeLessThanOrEqual(1);
   });
 });
 
@@ -92,6 +134,27 @@ describe("rudder", () => {
     }
     expect(maxBeta * 57.3).toBeLessThan(12); // was ~37° before the fix
     expect(lateSwing * 57.3).toBeLessThan(1.5); // sideslip has died out 2.5 s after release
+  });
+
+  it("keeps the new heading after the pedal is released (nose swings back under 1.5°)", () => {
+    for (const assist of [false, true]) {
+      const s = spawnInAir(3000, 160 / 1.944);
+      const heading = () => {
+        const f = qRotate(s.q, v3(0, 0, 1));
+        return Math.atan2(f.x, f.z);
+      };
+      const h0 = heading();
+      let yaw = 0;
+      let peak = 0;
+      for (let t = 0; t < 8; t += H) {
+        yaw = t < 2 ? Math.min(1, yaw + 4 * H) : Math.max(0, yaw - 3.5 * H);
+        stepAircraft(s, { pitch: 0, roll: 0, yaw, throttle: 0.7, assist }, SKY, H);
+        peak = Math.max(peak, Math.abs(heading() - h0));
+      }
+      const final = Math.abs(heading() - h0);
+      expect(final * 57.3).toBeGreaterThan(5); // the rudder really turned the aircraft
+      expect((peak - final) * 57.3).toBeLessThan(1.5);
+    }
   });
 });
 
@@ -145,7 +208,7 @@ describe("takeoff", () => {
 
 describe("landing", () => {
   it("touches down on the runway and brakes to a stop at idle", () => {
-    const s = createAircraft({ x: 0, y: RUNWAY.height + 45, z: -1600 }, 0, 0.05, 62);
+    const s = createAircraft({ x: 0, y: RUNWAY.height + 45, z: -1300 }, 0, 0.05, 50);
     s.engine = 0.3;
     let touched = false;
     for (let t = 0; t < 70 && !s.crashed; t += H) {
@@ -161,6 +224,54 @@ describe("landing", () => {
     expect(touched).toBe(true);
     expect(s.airspeed).toBeLessThan(1);
     expect(Math.abs(s.pos.z)).toBeLessThan(RUNWAY.halfLength);
+  });
+});
+
+describe("landing gear", () => {
+  it("stays down while the wheels carry weight, then retracts within 4 s once airborne", () => {
+    const s = spawnOnRunway();
+    s.gearDown = false;
+    run(s, 3, () => ({ throttle: 0 }));
+    expect(s.gear).toBe(1);
+    const a = spawnInAir(1000, 80);
+    a.gearDown = true;
+    a.gear = 1;
+    a.gearDown = false;
+    run(a, 4.05, () => ({ throttle: 0.7 }), SKY);
+    expect(a.gear).toBe(0);
+  });
+
+  it("extends from up to down-and-locked in 4 s", () => {
+    const s = spawnInAir(1000, 80);
+    s.gearDown = true;
+    run(s, 3.9, () => ({ throttle: 0.7 }), SKY);
+    expect(s.gear).toBeLessThan(1);
+    run(s, 0.2, () => ({ throttle: 0.7 }), SKY);
+    expect(s.gear).toBe(1);
+  });
+
+  it("retracting the gear makes the aircraft faster at full power", () => {
+    const up = spawnInAir(1000, 100);
+    const down = spawnInAir(1000, 100);
+    down.gearDown = true;
+    down.gear = 1;
+    const hold = (st: AircraftState) => ({ pitch: Math.max(-1, Math.min(1, -st.vel.y * 0.05 + st.w.x * 0.3)) });
+    run(up, 30, hold, SKY);
+    run(down, 30, hold, SKY);
+    expect(up.airspeed).toBeGreaterThan(down.airspeed + 3);
+  });
+
+  it("touching down with the gear up is a belly landing crash", () => {
+    const s = createAircraft({ x: 0, y: RUNWAY.height + 45, z: -1300 }, 0, 0.05, 50);
+    s.engine = 0.3;
+    s.gearDown = false;
+    s.gear = 0;
+    for (let t = 0; t < 70 && !s.crashed; t += H) {
+      const agl = s.pos.y - RUNWAY.height;
+      const pitch = Math.max(-1, Math.min(1, ((agl > 8 ? -3.5 : -1.2) - s.vel.y) * 0.08 + (agl < 8 ? 0.12 : 0) + s.w.x * 0.4));
+      stepAircraft(s, { pitch, roll: 0, yaw: 0, throttle: 0.28, assist: true }, WORLD, H);
+    }
+    expect(s.crashed).toMatch(/gear was up|terrain/);
   });
 });
 

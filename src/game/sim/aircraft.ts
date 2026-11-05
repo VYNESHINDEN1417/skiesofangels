@@ -27,43 +27,43 @@ import {
 
 /** Feel / airframe constants. Tune these, not the model. */
 export const AIRFRAME = {
-  mass: 4300, // kg
+  mass: 3800, // kg (lighter than a real P-51 so loops and turns are tighter)
   wingArea: 21.65, // m^2
   span: 11.28, // m
   chord: 2.0, // m (mean aerodynamic chord)
-  inertia: { pitch: 11000, yaw: 17000, roll: 7000 }, // kg m^2
+  inertia: { pitch: 9000, yaw: 15000, roll: 6000 }, // kg m^2
   // Engine & propeller
   power: 1.3e6, // W at full throttle
   propEfficiency: 0.85,
   staticThrust: 16000, // N
   engineSpool: 2.5, // 1/s throttle response
   // Lift / drag
-  CL0: 0.3,
-  CLalpha: 5.0, // per rad
-  CLmax: 1.85,
-  CLmin: -1.05,
+  CL0: -0.1, // with the high three-point attitude, sets liftoff at ~85 kt
+  CLalpha: 5.5, // per rad
+  CLmax: 2.0,
+  CLmin: -1.5,
   CD0: 0.019,
   inducedK: 0.068,
   // Pitch
-  Cm0: 0.008, // trims to ~190 kt with the stick centred
-  Cm_alpha: -0.8,
-  Cm_q: -14,
-  Cm_elevator: 0.2, // per unit stick (full stick sits just under the stall at cruise)
+  Cm0: 0.086, // trims to ~190 kt with the stick centred
+  Cm_alpha: -1.2, // stiff pitch stability: crisp, no porpoising
+  Cm_q: -30, // strong pitch damping: no porpoising after a pull
+  Cm_elevator: 0.42, // per unit stick: pitch damping keeps a full-stick loop just under the stall
   Cm_stall: -0.12, // nose-down pitch break once the wing stalls
   // Roll
-  Cl_aileron: 0.055,
+  Cl_aileron: 0.075, // ~160 deg/s full-stick roll rate at 200 kt
   Cl_p: -0.5,
   Cl_beta: -0.07, // dihedral effect
   Cl_r: 0.12,
   // Yaw
-  Cn_beta: 0.11, // weathercock stability
-  Cn_r: -0.55,
+  Cn_beta: 0.03, // weak weathercock: the nose keeps the heading the rudder gave it
+  Cn_r: -1.5, // heavy yaw damping: no fishtailing
   Cn_p: -0.05, // adverse yaw from roll rate
   Cn_aileron: -0.006, // adverse yaw from aileron
-  Cn_rudder: 0.014,
-  CY_beta: -0.6, // fuselage side force
+  Cn_rudder: 0.009,
+  CY_beta: -6, // strong side force: the flight path follows the nose, so sideslip dies out fast
   propDiskArea: 9.1, // m^2 (3.4 m propeller)
-  tailInSlipstream: 0.6, // share of the slipstream that reaches the tail surfaces
+  tailInSlipstream: 0.25, // share of the slipstream that reaches the tail surfaces
   // Control surface actuator speed (units/s)
   surfaceRate: 5,
 };
@@ -77,6 +77,8 @@ export const GEAR = {
   cornering: 6, // tyre side force per radian of slip, as a multiple of load
   tailSteer: 0.35, // rad at full pedal
   maxSinkRate: 7, // m/s — harder touchdowns break the gear
+  cycleTime: 4, // s for the gear to fully retract or extend
+  dragCD: 0.016, // extra drag coefficient with the gear fully down
 };
 
 /** Contact points in body space (metres from centre of gravity). */
@@ -97,8 +99,8 @@ export const CRASH_POINTS: V3[] = [
   v3(0, 0.2, -5.4), // tail cone
 ];
 
-export const STALL_ALPHA = (AIRFRAME.CLmax - AIRFRAME.CL0) / AIRFRAME.CLalpha; // ~0.31 rad (17.8°)
-const STALL_ALPHA_NEG = (AIRFRAME.CLmin - AIRFRAME.CL0) / AIRFRAME.CLalpha; // ~-0.27 rad
+export const STALL_ALPHA = (AIRFRAME.CLmax - AIRFRAME.CL0) / AIRFRAME.CLalpha; // ~0.38 rad (21.9°)
+const STALL_ALPHA_NEG = (AIRFRAME.CLmin - AIRFRAME.CL0) / AIRFRAME.CLalpha; // ~-0.25 rad
 
 export interface Controls {
   pitch: number; // -1..1, + nose up
@@ -127,6 +129,9 @@ export interface AircraftState {
   gLoad: number;
   onGround: boolean;
   crashed: string | null;
+  /** Landing gear: selected position (pilot's lever) and actual position, 1 = down and locked. */
+  gearDown: boolean;
+  gear: number;
 }
 
 export interface WorldQuery {
@@ -161,11 +166,12 @@ export function stallAmount(alpha: number): number {
   return smoothstep(STALL_ALPHA_NEG + 0.02, STALL_ALPHA_NEG - 0.12, a);
 }
 
-export function dragCoefficient(alpha: number, CL: number, beta: number): number {
+export function dragCoefficient(alpha: number, CL: number, beta: number, gear = 0): number {
   const s = Math.sin(alpha);
   const ss = Math.sin(STALL_ALPHA);
   return (
     AIRFRAME.CD0 +
+    GEAR.dragCD * gear +
     AIRFRAME.inducedK * Math.min(CL * CL, 2.6) +
     1.3 * Math.max(0, s * s - ss * ss) +
     0.5 * Math.sin(beta) ** 2
@@ -210,6 +216,8 @@ export function createAircraft(pos: V3, heading = 0, pitch = 0, speed = 0): Airc
     gLoad: 1,
     onGround: false,
     crashed: null,
+    gearDown: true,
+    gear: 1,
   };
 }
 
@@ -254,7 +262,7 @@ export function stepAircraft(s: AircraftState, c: Controls, world: WorldQuery, d
       rollCmd += clamp(-p * 0.25, -0.3, 0.3) * rollFree; // damp only, never rights the plane
     }
     const yawFree = 1 - Math.min(1, Math.abs(c.yaw) / 0.15);
-    yawCmd += clamp(beta * 3, -0.6, 0.6) * yawFree;
+    yawCmd += clamp(beta * 0.5, -0.3, 0.3) * yawFree;
     const pitchFree = 1 - Math.min(1, Math.abs(c.pitch) / 0.15);
     pitchCmd += clamp(-qr * 0.12, -0.2, 0.2) * pitchFree;
   } else if (c.assist && s.onGround) {
@@ -267,11 +275,13 @@ export function stepAircraft(s: AircraftState, c: Controls, world: WorldQuery, d
   s.aileron = moveTowards(s.aileron, clamp(rollCmd, -1, 1), rate);
   s.rudder = moveTowards(s.rudder, clamp(yawCmd, -1, 1), rate);
   s.engine += (clamp(c.throttle, 0, 1) - s.engine) * (1 - Math.exp(-A.engineSpool * dt));
+  // Weight on wheels locks the gear down, so it only retracts once airborne.
+  s.gear = moveTowards(s.gear, s.gearDown || s.onGround ? 1 : 0, dt / GEAR.cycleTime);
 
   // --- Aerodynamic forces (body frame) -----------------------------------
   const F = v3();
   const CL = liftCoefficient(alpha);
-  const CD = dragCoefficient(alpha, CL, beta);
+  const CD = dragCoefficient(alpha, CL, beta, s.gear);
   if (V > 0.5) {
     const vh = scale(vb, 1 / V);
     // lift is perpendicular to the airflow, in the plane of symmetry
@@ -325,6 +335,14 @@ export function stepAircraft(s: AircraftState, c: Controls, world: WorldQuery, d
       const h = world.groundHeight(pw.x, pw.z);
       const depth = h - pw.y;
       if (depth <= 0) continue;
+      if (s.gear < 0.98) {
+        // Stowed wheels sit inside the wings; a half-extended leg folds on contact.
+        if (s.gear > 0.3) {
+          s.crashed = "Landing gear collapsed";
+          return;
+        }
+        continue;
+      }
       if (world.isWater(pw.x, pw.z)) {
         s.crashed = "Ditched in the water";
         return;
@@ -361,7 +379,11 @@ export function stepAircraft(s: AircraftState, c: Controls, world: WorldQuery, d
       const pw = add(s.pos, qRotate(s.q, cp));
       const surf = Math.max(world.groundHeight(pw.x, pw.z), world.waterLevel);
       if (pw.y < surf) {
-        s.crashed = world.isWater(pw.x, pw.z) ? "Ditched in the water" : "Crashed into the terrain";
+        s.crashed = world.isWater(pw.x, pw.z)
+          ? "Ditched in the water"
+          : s.gear < 0.3 && cp === CRASH_POINTS[4]
+            ? "Belly landing — the gear was up"
+            : "Crashed into the terrain";
         return;
       }
     }

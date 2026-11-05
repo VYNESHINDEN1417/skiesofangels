@@ -231,7 +231,7 @@ export function PauseMenu() {
             </MenuButton>
           </div>
           <p className="mt-3 hidden text-center text-[10px] leading-relaxed text-muted-foreground pointer-fine:block">
-            Keyboard: W/S pitch · A/D roll · Q/E rudder · Shift/Ctrl throttle · Space guns · P pause
+            Keyboard: W/S pitch · A/D roll · Q/E rudder · Shift/Ctrl throttle · Space guns · G gear · P pause
           </p>
           <p className="mt-2 text-center text-[10px] text-muted-foreground">P-51 Mustang model by north.star (CC BY 3.0)</p>
         </div>
