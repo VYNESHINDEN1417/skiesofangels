@@ -254,6 +254,10 @@ export function stepAircraft(s: AircraftState, c: Controls, world: WorldQuery, d
     yawCmd += clamp(beta * 3, -0.6, 0.6) * yawFree;
     const pitchFree = 1 - Math.min(1, Math.abs(c.pitch) / 0.15);
     pitchCmd += clamp(-qr * 0.12, -0.2, 0.2) * pitchFree;
+  } else if (c.assist && s.onGround) {
+    // Tail-draggers want to ground-loop; assist damps yaw rate with rudder.
+    const yawFree = 1 - Math.min(1, Math.abs(c.yaw) / 0.15);
+    yawCmd += clamp(-r * 2.5, -0.8, 0.8) * yawFree;
   }
   const rate = A.surfaceRate * dt;
   s.elevator = moveTowards(s.elevator, clamp(pitchCmd, -1, 1), rate);
