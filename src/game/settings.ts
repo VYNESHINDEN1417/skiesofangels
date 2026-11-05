@@ -97,6 +97,9 @@ export type SensorStatus =
   | "disabled";
 
 interface GameUi {
+  /** Hangar menu screen (the game opens here; Play starts on the runway). */
+  inMenu: boolean;
+  setInMenu: (m: boolean) => void;
   paused: boolean;
   screen: "pause" | "settings";
   throttle: number;
@@ -110,6 +113,8 @@ interface GameUi {
 }
 
 export const useGameUi = create<GameUi>()((set) => ({
+  inMenu: true,
+  setInMenu: (inMenu) => set({ inMenu }),
   paused: false,
   screen: "pause",
   throttle: 0,
