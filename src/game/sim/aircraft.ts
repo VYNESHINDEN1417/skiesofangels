@@ -48,7 +48,7 @@ export const AIRFRAME = {
   Cm0: 0.086, // trims to ~190 kt with the stick centred
   Cm_alpha: -1.2, // stiff pitch stability: crisp, no porpoising
   Cm_q: -30, // strong pitch damping: no porpoising after a pull
-  Cm_elevator: 0.42, // per unit stick (full stick sits just under the stall at cruise)
+  Cm_elevator: 0.42, // per unit stick: pitch damping keeps a full-stick loop just under the stall
   Cm_stall: -0.12, // nose-down pitch break once the wing stalls
   // Roll
   Cl_aileron: 0.075, // ~160 deg/s full-stick roll rate at 200 kt
