@@ -121,6 +121,7 @@ export function useKeyboard() {
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement) return;
+      if (useGameUi.getState().inMenu) return;
       if (e.code === "Escape" || e.code === "KeyP") {
         const ui = useGameUi.getState();
         ui.setPaused(!ui.paused);

@@ -26,6 +26,18 @@ export function spawnOnRunway() {
   return s;
 }
 
+/** The middle hangar (menu screen): centre on the ground, half extents in metres. Door faces -X. */
+export const HANGAR = { x: 185, z: -360, halfX: 18, halfZ: 24, height: 12 };
+
+/** Aircraft parked inside the menu hangar, nose towards the door, engine off. */
+export function parkInHangar() {
+  const s = createAircraft(v3(HANGAR.x + 3, 0, HANGAR.z), -Math.PI / 2, GROUND_ATTITUDE, 0);
+  const main = qRotate(s.q, WHEELS[0]!.r);
+  s.pos.y = RUNWAY.height - main.y + 0.02;
+  s.onGround = true;
+  return s;
+}
+
 /** Aircraft in level cruise above the airfield (used for dev deep links). */
 export function spawnInAir(alt = 600, speed = 120) {
   const s = createAircraft(v3(RUNWAY.x, alt, RUNWAY.z - 1500), 0, 0.02, speed);

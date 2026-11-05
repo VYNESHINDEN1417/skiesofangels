@@ -8,9 +8,9 @@ import { stepAircraft } from "../sim/aircraft";
 import { updateBullets } from "../sim/bullets";
 import { DEFAULT_CALIBRATION, tiltToStick } from "../sim/gyro";
 import { clamp, moveTowards } from "../sim/math";
-import { orbitFollow } from "../sim/orbit";
-import { surfaceHeight } from "../sim/terrain";
-import { WORLD } from "../sim/world";
+import { menuFollow, orbitFollow, type MenuCam } from "../sim/orbit";
+import { RUNWAY, surfaceHeight } from "../sim/terrain";
+import { HANGAR, WORLD } from "../sim/world";
 import { SKY } from "./Atmosphere";
 
 /** Fixed physics step. */
@@ -72,6 +72,7 @@ export function Stepper({
     viewQ: new THREE.Quaternion(),
   });
   const orbitShown = useRef({ yaw: 0, pitch: 0 });
+  const menuShown = useRef<MenuCam>({ ...runtime.menuCam });
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.1);
@@ -80,6 +81,45 @@ export function Stepper({
     const inp = runtime.input;
     const keys = inp.keys;
     let ac = getAircraft();
+
+    // ---- Hangar menu: parked aircraft, free orbit/zoom camera, no sim ------
+    if (ui.inMenu) {
+      const t = tmp.current;
+      t.acP.set(ac.pos.x, ac.pos.y, ac.pos.z);
+      t.acQ.set(ac.q.x, ac.q.y, ac.q.z, ac.q.w);
+      const grp = aircraft.current;
+      if (grp) {
+        grp.position.copy(t.acP);
+        grp.quaternion.copy(t.acQ);
+      }
+      runtime.rig.surfaces?.(0, 0, 0);
+      runtime.rig.spinner?.(ac.propAngle);
+      runtime.rig.gear?.(1);
+      runtime.focus.x = ac.pos.x;
+      runtime.focus.y = ac.pos.y;
+      runtime.focus.z = ac.pos.z;
+
+      const m = (menuShown.current = menuFollow(menuShown.current, runtime.menuCam, dt));
+      const cp = Math.cos(m.pitch);
+      t.look.set(ac.pos.x, ac.pos.y + 0.3, ac.pos.z);
+      camera.position.set(
+        clamp(t.look.x + Math.sin(m.yaw) * cp * m.dist, HANGAR.x - HANGAR.halfX + 0.8, HANGAR.x + HANGAR.halfX - 0.8),
+        clamp(t.look.y + Math.sin(m.pitch) * m.dist, RUNWAY.height + 0.5, RUNWAY.height + HANGAR.height - 1.2),
+        clamp(t.look.z + Math.cos(m.yaw) * cp * m.dist, HANGAR.z - HANGAR.halfZ + 0.8, HANGAR.z + HANGAR.halfZ - 0.8),
+      );
+      camera.up.set(0, 1, 0);
+      camera.lookAt(t.look);
+
+      const light = sun.current;
+      if (light) {
+        light.position.copy(t.acP).addScaledVector(SKY.sunDir, 500);
+        light.target.position.copy(t.acP);
+        light.target.updateMatrixWorld();
+      }
+      camReady.current = false;
+      acc.current = 0;
+      return;
+    }
 
     // ---- Inputs ---------------------------------------------------------
     const kp = keyAxis(keys, ["ArrowDown", "KeyS"], ["ArrowUp", "KeyW"]);

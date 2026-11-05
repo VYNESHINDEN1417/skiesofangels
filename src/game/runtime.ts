@@ -2,7 +2,8 @@
 // HUD. Lives outside React so nothing re-renders at 60 Hz.
 import type { AircraftState } from "./sim/aircraft";
 import type { Calibration } from "./sim/gyro";
-import { spawnOnRunway } from "./sim/world";
+import { MENU_CAM } from "./sim/orbit";
+import { parkInHangar, spawnOnRunway } from "./sim/world";
 
 export interface Rig {
   spinner?: (angle: number) => void;
@@ -31,6 +32,8 @@ export const runtime = {
   },
   /** Swipe-to-orbit offset around the aircraft (radians); double tap zeroes it. */
   orbit: { yaw: 0, pitch: 0 },
+  /** Hangar menu camera: orbit around the parked aircraft and zoom distance. */
+  menuCam: { yaw: MENU_CAM.yaw, pitch: MENU_CAM.pitch, dist: MENU_CAM.dist },
   rig: {} as Rig,
   /** Point the world streams around (aircraft position). */
   focus: { x: 0, y: 0, z: 0 },
@@ -38,7 +41,8 @@ export const runtime = {
 };
 
 export function getAircraft(): AircraftState {
-  if (!runtime.aircraft) runtime.aircraft = spawnOnRunway();
+  // The game opens on the hangar menu, so the first aircraft is the parked one.
+  if (!runtime.aircraft) runtime.aircraft = parkInHangar();
   return runtime.aircraft;
 }
 
