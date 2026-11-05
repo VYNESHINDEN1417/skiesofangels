@@ -123,7 +123,7 @@ function HangarInterior({ roof, y }: { roof: THREE.BufferGeometry; y: number }) 
           <meshLambertMaterial color={i % 2 ? "#3f5f3a" : "#2f4a63"} />
         </mesh>
       ))}
-      <pointLight position={[2, h - 2.5, 0]} intensity={inMenu ? 22 : 0} distance={40} decay={1} color="#ffe9c4" />
+      <pointLight position={[2, h - 2.5, 0]} intensity={inMenu ? 12 : 0} distance={40} decay={1} color="#ffe9c4" />
     </group>
   );
 }
