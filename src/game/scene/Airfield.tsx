@@ -1,6 +1,8 @@
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
+import { useGameUi } from "../settings";
 import { RUNWAY } from "../sim/terrain";
+import { HANGAR } from "../sim/world";
 
 function runwayTexture() {
   const c = document.createElement("canvas");
@@ -31,6 +33,101 @@ function runwayTexture() {
   return t;
 }
 
+const CRATES: [number, number, number, number][] = [
+  [15.6, 0.8, -19, 1.6],
+  [15.6, 0.8, -17.2, 1.6],
+  [15.6, 2.4, -18.1, 1.6],
+  [13.8, 0.6, -19.4, 1.2],
+  [-14, 0.7, 20.5, 1.4],
+];
+const DRUMS: [number, number][] = [
+  [15.4, 18.6],
+  [16.4, 19.6],
+  [15.2, 20.4],
+  [-15.6, -20.6],
+];
+
+/** The middle hangar, hollow with a simple workshop interior (menu screen). Door faces -X. */
+function HangarInterior({ roof, y }: { roof: THREE.BufferGeometry; y: number }) {
+  const inMenu = useGameUi((s) => s.inMenu);
+  const { x, z, halfX: hx, halfZ: hz, height: h } = HANGAR;
+  const t = 0.4;
+  return (
+    <group position={[x, y, z]}>
+      {/* concrete floor + painted guide line to the door */}
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0.08, 0]} receiveShadow>
+        <planeGeometry args={[hx * 2 - t, hz * 2 - t]} />
+        <meshLambertMaterial color="#8e8f89" />
+      </mesh>
+      <mesh rotation-x={-Math.PI / 2} position={[-9, 0.1, 0]}>
+        <planeGeometry args={[18, 0.35]} />
+        <meshLambertMaterial color="#d6b03c" />
+      </mesh>
+      {/* walls (thick boxes so both faces render) */}
+      <mesh position={[hx - t / 2, h / 2, 0]} castShadow receiveShadow>
+        <boxGeometry args={[t, h, hz * 2]} />
+        <meshLambertMaterial color="#9a9f93" />
+      </mesh>
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[0, h / 2, s * (hz - t / 2)]} castShadow receiveShadow>
+          <boxGeometry args={[hx * 2, h, t]} />
+          <meshLambertMaterial color="#8b9077" />
+        </mesh>
+      ))}
+      {/* front wall around the open door */}
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[-hx + t / 2, h / 2, s * 19.5]} castShadow receiveShadow>
+          <boxGeometry args={[t, h, 9]} />
+          <meshLambertMaterial color="#8b9077" />
+        </mesh>
+      ))}
+      <mesh position={[-hx + t / 2, h - 1.25, 0]} castShadow>
+        <boxGeometry args={[t, 2.5, 30]} />
+        <meshLambertMaterial color="#8b9077" />
+      </mesh>
+      {/* arched roof, visible from inside */}
+      <mesh geometry={roof} position={[0, h, 0]} scale={[hx, 9, hz * 2]} castShadow>
+        <meshLambertMaterial color="#9aa2a6" side={THREE.DoubleSide} flatShading />
+      </mesh>
+      {/* roof trusses + hanging lamps */}
+      {[-18, -6, 6, 18].map((tz) => (
+        <group key={tz}>
+          <mesh position={[0, h, tz]}>
+            <boxGeometry args={[hx * 2, 0.35, 0.35]} />
+            <meshLambertMaterial color="#45494c" />
+          </mesh>
+          <mesh position={[2, h - 1.4, tz]}>
+            <boxGeometry args={[3, 0.18, 0.5]} />
+            <meshLambertMaterial color="#fff2d0" emissive="#fff2d0" emissiveIntensity={1.4} />
+          </mesh>
+        </group>
+      ))}
+      {/* workbench, tool cabinet, crates and fuel drums */}
+      <mesh position={[hx - 1.1, 0.5, 9]} castShadow receiveShadow>
+        <boxGeometry args={[1.2, 1, 5]} />
+        <meshLambertMaterial color="#7a5a3a" />
+      </mesh>
+      <mesh position={[hx - 0.9, 1, 3.6]} castShadow>
+        <boxGeometry args={[0.8, 2, 1.6]} />
+        <meshLambertMaterial color="#a8402f" />
+      </mesh>
+      {CRATES.map(([cx, cy, cz, s], i) => (
+        <mesh key={i} position={[cx, cy, cz]} rotation-y={i * 0.35} castShadow receiveShadow>
+          <boxGeometry args={[s, s, s]} />
+          <meshLambertMaterial color="#9c7a4c" />
+        </mesh>
+      ))}
+      {DRUMS.map(([dx, dz], i) => (
+        <mesh key={i} position={[dx, 0.6, dz]} castShadow>
+          <cylinderGeometry args={[0.45, 0.45, 1.2, 10]} />
+          <meshLambertMaterial color={i % 2 ? "#3f5f3a" : "#2f4a63"} />
+        </mesh>
+      ))}
+      <pointLight position={[2, h - 2.5, 0]} intensity={inMenu ? 22 : 0} distance={40} decay={1} color="#ffe9c4" />
+    </group>
+  );
+}
+
 /** Runway, taxiway, apron, hangars and a control tower. */
 export function Airfield() {
   const tex = useMemo(runwayTexture, []);
@@ -59,11 +156,12 @@ export function Airfield() {
         <planeGeometry args={[110, 260]} />
         <meshLambertMaterial color="#77797b" />
       </mesh>
-      {[-500, -400, -300].map((z, i) => (
+      <HangarInterior roof={hangarRoof} y={y} />
+      {[-500, -300].map((z) => (
         <group key={z} position={[185, y, z + 40]}>
           <mesh position={[0, 6, 0]} castShadow receiveShadow>
             <boxGeometry args={[36, 12, 48]} />
-            <meshLambertMaterial color={i === 1 ? "#8b9077" : "#7f8a8f"} flatShading />
+            <meshLambertMaterial color="#7f8a8f" flatShading />
           </mesh>
           <mesh geometry={hangarRoof} position={[0, 12, 0]} scale={[18, 9, 48]} castShadow>
             <meshLambertMaterial color="#9aa2a6" flatShading />
