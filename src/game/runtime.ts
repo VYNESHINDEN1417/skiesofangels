@@ -1,0 +1,44 @@
+// Mutable per-frame state shared between input, the stepper, the scene and the
+// HUD. Lives outside React so nothing re-renders at 60 Hz.
+import type { AircraftState } from "./sim/aircraft";
+import type { Calibration } from "./sim/gyro";
+import { spawnOnRunway } from "./sim/world";
+
+export interface Rig {
+  spinner?: (angle: number) => void;
+  surfaces?: (elevator: number, aileron: number, rudder: number) => void;
+}
+
+export const runtime = {
+  aircraft: null as AircraftState | null,
+  input: {
+    pedalLeft: false,
+    pedalRight: false,
+    fire: false,
+    keys: new Set<string>(),
+    kbPitch: 0,
+    kbRoll: 0,
+    yaw: 0,
+  },
+  gyro: {
+    /** Latest filtered tilt angles in degrees (null until the first reading). */
+    angles: null as Calibration | null,
+    pitch: 0,
+    roll: 0,
+    lastEventAt: 0,
+  },
+  rig: {} as Rig,
+  /** Point the world streams around (aircraft position). */
+  focus: { x: 0, y: 0, z: 0 },
+  crashTimer: 0,
+};
+
+export function getAircraft(): AircraftState {
+  if (!runtime.aircraft) runtime.aircraft = spawnOnRunway();
+  return runtime.aircraft;
+}
+
+export function resetAircraft(state?: AircraftState) {
+  runtime.aircraft = state ?? spawnOnRunway();
+  runtime.crashTimer = 0;
+}
