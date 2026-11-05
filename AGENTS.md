@@ -20,3 +20,5 @@
 - Each world system is wrapped in `SafeBoundary` so one failure cannot take the game down.
 - Dev hooks (dev only): `window.__game` with `state`, `sim(seconds, controls)`, `air(alt)`, `place(x,z,alt,heading)`, `renderInfo()`; URL `?spawn=air&alt=700` starts airborne.
 - Flight/tilt rules are covered by `src/game/sim/flight.test.ts`; run `bunx vitest run` after changing physics or gyro maths.
+
+- The hangar menu is a state of the one scene (`useGameUi.inMenu`), not a separate route or camera system: the Stepper skips the sim, parks the aircraft (`parkInHangar`) and drives the camera from `runtime.menuCam`; Play resets to the runway spawn. Keeps one model, one camera owner.
