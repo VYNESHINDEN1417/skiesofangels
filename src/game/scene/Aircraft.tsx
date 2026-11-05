@@ -11,8 +11,6 @@ const CG = new THREE.Vector3(0, 0.75, 0.9);
 
 const DEG = Math.PI / 180;
 const MAX = { elevator: 24 * DEG, aileron: 18 * DEG, rudder: 25 * DEG };
-/** Gear travel, from the rig's own rotation limits in the original .blend. */
-const GEAR_SWING = { main: 1.522, door: 1.431, inner: 1.642, tail: 1.75 };
 const ease = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -78,15 +76,29 @@ export function AircraftModel() {
     const ailR = hinge("Aileron.R", lateral);
     const rudder = hinge("Rudder", vertical);
     const spinner = hinge("Spinner", forward);
-    // Main legs fold inward about the fore-aft axis; the inner doors close after them.
-    const gearL = hinge("GearMain.L", forward);
-    const gearR = hinge("GearMain.R", forward);
-    const doorL = hinge("GearDoor.L", forward);
-    const doorR = hinge("GearDoor.R", forward);
-    const innerL = hinge("GearSmall.L", forward);
-    const innerR = hinge("GearSmall.R", forward);
-    const tail = hinge("GearTail", lateral);
-    const tailBone = findBone(scene, "GearTail");
+    // The file is posed with the gear stowed; its skin's bind pose has the gear
+    // down. Each gear bone swings between those two poses of the original rig.
+    let skinned: THREE.SkinnedMesh | undefined;
+    scene.traverse((o) => {
+      if (!skinned && (o as THREE.SkinnedMesh).isSkinnedMesh) skinned = o as THREE.SkinnedMesh;
+    });
+    const gearBone = (name: string) => {
+      const bone = findBone(scene, name);
+      const sk = skinned?.skeleton;
+      if (!bone || !sk) return () => {};
+      const i = sk.bones.indexOf(bone as THREE.Bone);
+      const pi = sk.bones.indexOf(bone.parent as THREE.Bone);
+      if (i < 0) return () => {};
+      const bind = sk.boneInverses[i]!.clone().invert();
+      const parentBind = pi >= 0 ? sk.boneInverses[pi]!.clone() : new THREE.Matrix4();
+      const down = new THREE.Quaternion();
+      parentBind.multiply(bind).decompose(new THREE.Vector3(), down, new THREE.Vector3());
+      const up = bone.quaternion.clone();
+      return (t: number) => bone.quaternion.slerpQuaternions(up, down, t); // t: 1 = down
+    };
+    const legs = ["GearMain.L", "GearMain.R", "GearDoor.L", "GearDoor.R"].map(gearBone);
+    const inner = ["GearSmall.L", "GearSmall.R"].map(gearBone);
+    const tail = gearBone("GearTail");
 
     runtime.rig.surfaces = (e, a, r) => {
       elevL(e * MAX.elevator);
@@ -97,19 +109,13 @@ export function AircraftModel() {
     };
     runtime.rig.spinner = spinner;
     runtime.rig.gear = (position) => {
+      // Retracting: legs fold first, then the inner doors close behind them
+      // (and open first when the gear comes down).
       const up = 1 - position;
-      const leg = ease(0, 0.8, up) * GEAR_SWING.main;
-      const door = Math.min(leg, GEAR_SWING.door);
-      const inner = ease(0.7, 1, up) * GEAR_SWING.inner;
-      gearL(leg);
-      gearR(-leg);
-      doorL(door);
-      doorR(-door);
-      innerL(-inner);
-      innerR(inner);
-      tail(-ease(0.1, 0.8, up) * GEAR_SWING.tail);
-      // The tail wheel well is tiny: tuck the wheel away completely once it is inside.
-      if (tailBone) tailBone.scale.setScalar(up > 0.85 ? 0.001 : 1);
+      const legT = 1 - ease(0, 0.8, up);
+      legs.forEach((f) => f(legT));
+      inner.forEach((f) => f(1 - ease(0.7, 1, up)));
+      tail(1 - ease(0.1, 0.8, up));
     };
     const raf = requestAnimationFrame(() =>
       document.querySelector("[data-game-root]")?.setAttribute("data-scene-ready", "1"),
