@@ -97,8 +97,8 @@ export const CRASH_POINTS: V3[] = [
   v3(0, 0.2, -5.4), // tail cone
 ];
 
-export const STALL_ALPHA = (AIRFRAME.CLmax - AIRFRAME.CL0) / AIRFRAME.CLalpha; // ~0.28 rad
-const STALL_ALPHA_NEG = (AIRFRAME.CLmin - AIRFRAME.CL0) / AIRFRAME.CLalpha; // ~-0.24 rad
+export const STALL_ALPHA = (AIRFRAME.CLmax - AIRFRAME.CL0) / AIRFRAME.CLalpha; // ~0.31 rad (17.8°)
+const STALL_ALPHA_NEG = (AIRFRAME.CLmin - AIRFRAME.CL0) / AIRFRAME.CLalpha; // ~-0.27 rad
 
 export interface Controls {
   pitch: number; // -1..1, + nose up
