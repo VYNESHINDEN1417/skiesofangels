@@ -7,7 +7,7 @@ const Z = new THREE.Vector3(0, 0, 1);
 
 export function Tracers() {
   const mesh = useMemo(() => {
-    const geo = new THREE.BoxGeometry(0.14, 0.14, 7);
+    const geo = new THREE.BoxGeometry(0.28, 0.28, 14);
     const mat = new THREE.MeshBasicMaterial({ color: "#ffd27a", toneMapped: false, fog: false });
     const m = new THREE.InstancedMesh(geo, mat, MAX_BULLETS);
     m.count = 0;
