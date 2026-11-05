@@ -30,5 +30,7 @@ export function spawnOnRunway() {
 export function spawnInAir(alt = 600, speed = 120) {
   const s = createAircraft(v3(RUNWAY.x, alt, RUNWAY.z - 1500), 0, 0.02, speed);
   s.engine = 0.7;
+  s.gearDown = false;
+  s.gear = 0;
   return s;
 }
