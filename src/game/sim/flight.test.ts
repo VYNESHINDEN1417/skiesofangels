@@ -311,3 +311,14 @@ describe("tilt controls", () => {
     expect(DEFAULT_CALIBRATION.pitch).toBe(35);
   });
 });
+
+describe("banking never fights the pilot", () => {
+  it("with assist on, a 30° bank is held after the stick is released", () => {
+    const s = spawnInAir(3000, 110);
+    for (let t = 0; t < 3 && bankAngle(s.q) < (30 * Math.PI) / 180; t += H)
+      stepAircraft(s, { pitch: 0, roll: 0.5, yaw: 0, throttle: 0.7, assist: true }, SKY, H);
+    for (let t = 0; t < 3; t += H)
+      stepAircraft(s, { pitch: 0, roll: 0, yaw: 0, throttle: 0.7, assist: true }, SKY, H);
+    expect(bankAngle(s.q)).toBeGreaterThan((22 * Math.PI) / 180);
+  });
+});

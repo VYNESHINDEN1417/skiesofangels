@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+import type { AircraftType } from "./sim/airframes";
 import type { Calibration } from "./sim/gyro";
 
 export type Level = "low" | "medium" | "high";
@@ -41,6 +42,7 @@ export interface Settings {
   deadzone: number; // degrees
   calibration: Calibration | null;
   assist: boolean;
+  aircraft: AircraftType;
   graphics: GraphicsSettings;
   set: (patch: Partial<Omit<Settings, "set" | "setGraphics" | "applyPreset">>) => void;
   setGraphics: (patch: Partial<GraphicsSettings>) => void;
@@ -64,6 +66,7 @@ export const useSettings = create<Settings>()(
       deadzone: 2,
       calibration: null,
       assist: true,
+      aircraft: "p51",
       graphics: { preset: "medium", ...GRAPHICS_PRESETS.medium },
       set: (patch) => set(patch),
       setGraphics: (patch) =>
@@ -82,6 +85,7 @@ export const useSettings = create<Settings>()(
         deadzone: s.deadzone,
         calibration: s.calibration,
         assist: s.assist,
+        aircraft: s.aircraft,
         graphics: s.graphics,
       }),
     },
