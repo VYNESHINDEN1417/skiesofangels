@@ -51,7 +51,7 @@ function hull(st: [z: number, w: number, h: number, y: number][], seg = 10) {
     for (let i = 0; i < seg; i++) {
       const a = s * seg + i;
       const b = s * seg + ((i + 1) % seg);
-      idx.push(a, b, a + seg, b, b + seg, a + seg);
+      idx.push(a, a + seg, b, b, a + seg, b + seg);
     }
   // end caps
   const capF = pos.length / 3;
@@ -60,8 +60,8 @@ function hull(st: [z: number, w: number, h: number, y: number][], seg = 10) {
   const L = st.length - 1;
   pos.push(0, st[L]![3], st[L]![0]);
   for (let i = 0; i < seg; i++) {
-    idx.push(capF, (i + 1) % seg, i);
-    idx.push(capB, L * seg + i, L * seg + ((i + 1) % seg));
+    idx.push(capF, i, (i + 1) % seg);
+    idx.push(capB, L * seg + ((i + 1) % seg), L * seg + i);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
@@ -87,19 +87,20 @@ function fin(pts: [number, number][], thick: number, x = 0) {
   return g;
 }
 
+/** Mirror a non-indexed geometry across X, keeping faces pointing outward. */
 const mirrorX = (g: THREE.BufferGeometry) => {
   const m = g.clone();
   m.scale(-1, 1, 1);
-  // flip winding back after mirroring
-  const p = m.getAttribute("position");
-  for (let i = 0; i < p.count; i += 3) {
-    for (const k of [0, 1, 2] as const) {
-      const v = [p.getX(i + 1), p.getY(i + 1), p.getZ(i + 1)][k]!;
-      const w = [p.getX(i + 2), p.getY(i + 2), p.getZ(i + 2)][k]!;
-      p.setComponent(i + 1, k, w);
-      p.setComponent(i + 2, k, v);
-    }
+  for (const name of Object.keys(m.attributes)) {
+    const at = m.getAttribute(name) as THREE.BufferAttribute;
+    for (let i = 0; i + 2 < at.count; i += 3)
+      for (let k = 0; k < at.itemSize; k++) {
+        const t = at.getComponent(i + 1, k);
+        at.setComponent(i + 1, k, at.getComponent(i + 2, k));
+        at.setComponent(i + 2, k, t);
+      }
   }
+  m.computeVertexNormals();
   return m;
 };
 

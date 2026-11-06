@@ -2,7 +2,8 @@ import { Play } from "lucide-react";
 import { useRef } from "react";
 import { restartGyroRamp } from "../input/sensors";
 import { resetAircraft, runtime } from "../runtime";
-import { useGameUi } from "../settings";
+import { useGameUi, useSettings } from "../settings";
+import { AIRCRAFT_NAMES, type AircraftType } from "../sim/airframes";
 import { menuOrbitDrag, menuZoom } from "../sim/orbit";
 
 /**
@@ -12,6 +13,8 @@ import { menuOrbitDrag, menuZoom } from "../sim/orbit";
 export function MenuScreen() {
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef(0);
+  const aircraft = useSettings((s) => s.aircraft);
+  const setSettings = useSettings((s) => s.set);
 
   const play = () => {
     resetAircraft();
@@ -72,6 +75,22 @@ export function MenuScreen() {
           <div className="absolute left-0 top-0">
             <h1 className="font-mono text-2xl font-bold tracking-[0.25em] text-hud-amber">MUSTANG SKIES</h1>
             <p className="mt-1 text-xs text-hud-dim">Drag to look around · pinch or scroll to zoom</p>
+            <div className="pointer-events-auto mt-3 flex gap-2">
+              {(Object.keys(AIRCRAFT_NAMES) as AircraftType[]).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setSettings({ aircraft: t })}
+                  className={`rounded-lg border px-3 py-2 font-mono text-xs font-bold tracking-wider ${
+                    aircraft === t
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border bg-background/60 text-foreground"
+                  }`}
+                >
+                  {AIRCRAFT_NAMES[t]}
+                </button>
+              ))}
+            </div>
           </div>
           <div className="absolute right-0 top-1/2 -translate-y-1/2">
             <button

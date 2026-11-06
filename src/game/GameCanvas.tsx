@@ -1,16 +1,20 @@
 import { Environment, Lightformer } from "@react-three/drei";
 import { Canvas, useThree } from "@react-three/fiber";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { SafeBoundary } from "./SafeBoundary";
 import { Airfield } from "./scene/Airfield";
+import { resetAircraft } from "./runtime";
 import { AircraftModel } from "./scene/Aircraft";
+import { ShindenModel } from "./scene/Shinden";
 import { Clouds, SKY, Sky, Water } from "./scene/Atmosphere";
 import { Scatter } from "./scene/Scatter";
 import { Stepper } from "./scene/Stepper";
 import { Terrain } from "./scene/Terrain";
 import { Tracers } from "./scene/Tracers";
-import { TERRAIN_DETAIL, useSettings } from "./settings";
+import { TERRAIN_DETAIL, useGameUi, useSettings } from "./settings";
+import { applyAirframe } from "./sim/airframes";
+import { parkInHangar } from "./sim/world";
 import { CHUNK_SIZE } from "./sim/terrain";
 
 function CameraRange({ far }: { far: number }) {
@@ -20,6 +24,21 @@ function CameraRange({ far }: { far: number }) {
     camera.updateProjectionMatrix();
   }, [camera, far]);
   return null;
+}
+
+/** The selected aircraft: swaps the sim airframe and the model together. */
+function ActiveAircraft() {
+  const type = useSettings((s) => s.aircraft);
+  useLayoutEffect(() => {
+    applyAirframe(type);
+    if (useGameUi.getState().inMenu) resetAircraft(parkInHangar());
+  }, [type]);
+  if (type === "j7w") return <ShindenModel />;
+  return (
+    <Suspense fallback={null}>
+      <AircraftModel />
+    </Suspense>
+  );
 }
 
 export function GameCanvas() {
@@ -84,9 +103,7 @@ export function GameCanvas() {
       </SafeBoundary>
       <group ref={aircraft}>
         <SafeBoundary name="aircraft">
-          <Suspense fallback={null}>
-            <AircraftModel />
-          </Suspense>
+          <ActiveAircraft />
         </SafeBoundary>
       </group>
       <SafeBoundary name="tracers">
