@@ -10,16 +10,17 @@ export const WORLD: WorldQuery = {
   waterLevel: WATER_LEVEL,
 };
 
-/** Tail-dragger resting attitude: both mains and the tail wheel on the ground. */
-export const GROUND_ATTITUDE = Math.atan2(
-  WHEELS[2]!.r.y - WHEELS[0]!.r.y,
-  WHEELS[0]!.r.z - WHEELS[2]!.r.z,
-);
+/** Resting pitch with the mains and the third wheel (tail or nose) on the ground. */
+export function groundAttitude() {
+  const m = WHEELS[0]!.r;
+  const t = WHEELS[2]!.r;
+  return Math.atan((m.y - t.y) / (t.z - m.z));
+}
 
 /** Aircraft parked at the start of the runway, engine idling, facing +Z. */
 export function spawnOnRunway() {
   const z = RUNWAY.z - RUNWAY.halfLength + 70;
-  const s = createAircraft(v3(RUNWAY.x, 0, z), 0, GROUND_ATTITUDE, 0);
+  const s = createAircraft(v3(RUNWAY.x, 0, z), 0, groundAttitude(), 0);
   const main = qRotate(s.q, WHEELS[0]!.r);
   s.pos.y = RUNWAY.height - main.y + 0.02;
   s.onGround = true;
@@ -31,7 +32,7 @@ export const HANGAR = { x: 185, z: -360, halfX: 18, halfZ: 24, height: 12 };
 
 /** Aircraft parked inside the menu hangar, nose towards the door, engine off. */
 export function parkInHangar() {
-  const s = createAircraft(v3(HANGAR.x + 3, 0, HANGAR.z), -Math.PI / 2, GROUND_ATTITUDE, 0);
+  const s = createAircraft(v3(HANGAR.x + 3, 0, HANGAR.z), -Math.PI / 2, groundAttitude(), 0);
   const main = qRotate(s.q, WHEELS[0]!.r);
   s.pos.y = RUNWAY.height - main.y + 0.02;
   s.onGround = true;

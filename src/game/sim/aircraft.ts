@@ -53,14 +53,14 @@ export const AIRFRAME = {
   // Roll
   Cl_aileron: 0.075, // ~160 deg/s full-stick roll rate at 200 kt
   Cl_p: -0.5,
-  Cl_beta: -0.07, // dihedral effect
+  Cl_beta: -0.02, // weak dihedral: the wings hold whatever bank the pilot sets
   Cl_r: 0.12,
   // Yaw
   Cn_beta: 0.03, // weak weathercock: the nose keeps the heading the rudder gave it
   Cn_r: -1.5, // heavy yaw damping: no fishtailing
-  Cn_p: -0.05, // adverse yaw from roll rate
-  Cn_aileron: -0.006, // adverse yaw from aileron
-  Cn_rudder: 0.009,
+  Cn_p: -0.02, // adverse yaw from roll rate
+  Cn_aileron: -0.002, // adverse yaw from aileron
+  Cn_rudder: 0.013,
   CY_beta: -6, // strong side force: the flight path follows the nose, so sideslip dies out fast
   propDiskArea: 9.1, // m^2 (3.4 m propeller)
   tailInSlipstream: 0.25, // share of the slipstream that reaches the tail surfaces
@@ -82,10 +82,11 @@ export const GEAR = {
 };
 
 /** Contact points in body space (metres from centre of gravity). */
-export const WHEELS: { r: V3; steer: boolean; brake: boolean }[] = [
-  { r: v3(1.6, -2.0, 0.78), steer: false, brake: true },
-  { r: v3(-1.6, -2.0, 0.78), steer: false, brake: true },
-  { r: v3(0, -0.62, -3.81), steer: true, brake: false },
+/** steer: 1 = tail wheel, -1 = nose wheel, 0 = fixed. Mutated in place by applyAirframe. */
+export const WHEELS: { r: V3; steer: number; brake: boolean }[] = [
+  { r: v3(1.6, -2.0, 0.78), steer: 0, brake: true },
+  { r: v3(-1.6, -2.0, 0.78), steer: 0, brake: true },
+  { r: v3(0, -0.62, -3.81), steer: 1, brake: false },
 ];
 
 /** Airframe points that must never touch the ground. */
@@ -99,8 +100,10 @@ export const CRASH_POINTS: V3[] = [
   v3(0, 0.2, -5.4), // tail cone
 ];
 
-export const STALL_ALPHA = (AIRFRAME.CLmax - AIRFRAME.CL0) / AIRFRAME.CLalpha; // ~0.38 rad (21.9°)
-const STALL_ALPHA_NEG = (AIRFRAME.CLmin - AIRFRAME.CL0) / AIRFRAME.CLalpha; // ~-0.25 rad
+export const STALL_ALPHA = (AIRFRAME.CLmax - AIRFRAME.CL0) / AIRFRAME.CLalpha; // P-51: ~0.38 rad (21.9°)
+// Live values follow the active airframe.
+const stallPos = () => (AIRFRAME.CLmax - AIRFRAME.CL0) / AIRFRAME.CLalpha;
+const stallNeg = () => (AIRFRAME.CLmin - AIRFRAME.CL0) / AIRFRAME.CLalpha;
 
 export interface Controls {
   pitch: number; // -1..1, + nose up
@@ -149,6 +152,8 @@ export function airDensity(altitude: number) {
 export function liftCoefficient(alpha: number): number {
   const a = Math.atan2(Math.sin(alpha), Math.cos(alpha));
   const { CL0, CLalpha, CLmax, CLmin } = AIRFRAME;
+  const STALL_ALPHA = stallPos();
+  const STALL_ALPHA_NEG = stallNeg();
   const flat = 0.8 * Math.sin(2 * a);
   if (a >= STALL_ALPHA_NEG && a <= STALL_ALPHA) return CL0 + CLalpha * a;
   if (a > STALL_ALPHA) {
@@ -162,13 +167,15 @@ export function liftCoefficient(alpha: number): number {
 /** 0 when the wing is flying, 1 when fully stalled. */
 export function stallAmount(alpha: number): number {
   const a = Math.atan2(Math.sin(alpha), Math.cos(alpha));
+  const STALL_ALPHA = stallPos();
+  const STALL_ALPHA_NEG = stallNeg();
   if (a > 0) return smoothstep(STALL_ALPHA - 0.02, STALL_ALPHA + 0.12, a);
   return smoothstep(STALL_ALPHA_NEG + 0.02, STALL_ALPHA_NEG - 0.12, a);
 }
 
 export function dragCoefficient(alpha: number, CL: number, beta: number, gear = 0): number {
   const s = Math.sin(alpha);
-  const ss = Math.sin(STALL_ALPHA);
+  const ss = Math.sin(stallPos());
   return (
     AIRFRAME.CD0 +
     GEAR.dragCD * gear +
@@ -253,14 +260,9 @@ export function stepAircraft(s: AircraftState, c: Controls, world: WorldQuery, d
   let rollCmd = c.roll;
   let yawCmd = c.yaw;
   if (c.assist && !s.onGround && V > 25) {
-    const up = qRotate(s.q, v3(0, 1, 0));
+    // Roll: damp the roll rate only. Never levels the wings: the bank the pilot sets is held.
     const rollFree = 1 - Math.min(1, Math.abs(c.roll) / 0.15);
-    if (up.y > 0.5) {
-      const bank = bankAngle(s.q);
-      rollCmd += clamp(-bank * 1.1 - p * 0.25, -0.5, 0.5) * rollFree;
-    } else {
-      rollCmd += clamp(-p * 0.25, -0.3, 0.3) * rollFree; // damp only, never rights the plane
-    }
+    rollCmd += clamp(-p * 0.25, -0.3, 0.3) * rollFree;
     const yawFree = 1 - Math.min(1, Math.abs(c.yaw) / 0.15);
     yawCmd += clamp(beta * 0.5, -0.3, 0.3) * yawFree;
     const pitchFree = 1 - Math.min(1, Math.abs(c.pitch) / 0.15);
@@ -356,7 +358,7 @@ export function stepAircraft(s: AircraftState, c: Controls, world: WorldQuery, d
       }
       s.onGround = true;
       const Fn = Math.max(0, GEAR.spring * depth - GEAR.damper * vn);
-      const steer = wheel.steer ? s.rudder * GEAR.tailSteer : 0;
+      const steer = s.rudder * GEAR.tailSteer * wheel.steer;
       local = v3(Math.sin(steer), 0, Math.cos(steer));
       let fwd = qRotate(s.q, local);
       fwd = norm(sub(fwd, scale(n, dot(fwd, n))));

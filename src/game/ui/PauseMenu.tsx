@@ -169,7 +169,7 @@ function ControlsColumn() {
       <Row title="Dead zone" value={`${s.deadzone.toFixed(1)}°`}>
         <input className="hud-range" type="range" min={0} max={10} step={0.5} value={s.deadzone} onChange={(e) => s.set({ deadzone: Number(e.target.value) })} />
       </Row>
-      <Toggle on={s.assist} onChange={(v) => s.set({ assist: v })} label="Flight assist (levels wings, coordinates rudder)" />
+      <Toggle on={s.assist} onChange={(v) => s.set({ assist: v })} label="Flight assist (damps wobble, coordinates rudder)" />
     </section>
   );
 }
