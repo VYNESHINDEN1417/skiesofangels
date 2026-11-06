@@ -146,11 +146,11 @@ function buildParts() {
   const geos = {
     body,
     canopy,
-    wing: [wingL, mirrorX(wingL)],
-    band: [bandL, mirrorX(bandL)],
-    canard: [canL, mirrorX(canL)],
-    fin: [finL, mirrorX(finL)],
-    intake: [intakeL, mirrorX(intakeL)],
+    wing: [wingL, mirrorX(wingL)] as const,
+    band: [bandL, mirrorX(bandL)] as const,
+    canard: [canL, mirrorX(canL)] as const,
+    fin: [finL, mirrorX(finL)] as const,
+    intake: [intakeL, mirrorX(intakeL)] as const,
     flap: twoTone(new THREE.BoxGeometry(1.45, 0.06, 0.26).translate(0, 0, -0.13)),
     aileron: twoTone(new THREE.BoxGeometry(2.1, 0.08, 0.35).translate(0, 0, -0.175)),
     rudder: twoTone(new THREE.BoxGeometry(0.08, 1.5, 0.34).translate(0, 0, -0.17)),
@@ -232,7 +232,7 @@ export function ShindenModel() {
     <group>
       <mesh geometry={g.body} material={m.camo} {...shadow} />
       <mesh geometry={g.canopy} material={m.glass} {...shadow} />
-      {[0, 1].map((i) => (
+      {([0, 1] as const).map((i) => (
         <group key={i}>
           <mesh geometry={g.wing[i]} material={m.camo} {...shadow} />
           <mesh geometry={g.band[i]} material={m.yellow} />
