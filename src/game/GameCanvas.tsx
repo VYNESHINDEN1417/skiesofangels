@@ -6,6 +6,7 @@ import { SafeBoundary } from "./SafeBoundary";
 import { Airfield } from "./scene/Airfield";
 import { resetAircraft } from "./runtime";
 import { AircraftModel } from "./scene/Aircraft";
+import { SankaModel } from "./scene/Sanka";
 import { ShindenModel } from "./scene/Shinden";
 import { Clouds, SKY, Sky, Water } from "./scene/Atmosphere";
 import { Scatter } from "./scene/Scatter";
@@ -34,6 +35,12 @@ function ActiveAircraft() {
     if (useGameUi.getState().inMenu) resetAircraft(parkInHangar());
   }, [type]);
   if (type === "j7w") return <ShindenModel />;
+  if (type === "sanka")
+    return (
+      <Suspense fallback={null}>
+        <SankaModel />
+      </Suspense>
+    );
   return (
     <Suspense fallback={null}>
       <AircraftModel />
