@@ -64,23 +64,23 @@ const J7W: Profile = {
 const SANKA: Profile = {
   airframe: { power: 3.28e6, staticThrust: 17000, CL0: 0.15, Cm0: 0.032, Cm_elevator: 0.365, tailInSlipstream: 0 },
   wheels: [
-    { r: v3(1.34, -1.83, -0.71), steer: 0, brake: true },
-    { r: v3(-1.34, -1.83, -0.71), steer: 0, brake: true },
-    { r: v3(0, -1.83, 2.88), steer: -1, brake: false },
+    { r: v3(1.34, -1.83, -0.36), steer: 0, brake: true },
+    { r: v3(-1.34, -1.83, -0.36), steer: 0, brake: true },
+    { r: v3(0, -1.83, 3.23), steer: -1, brake: false },
   ],
   crash: [
-    v3(0, 0.05, 5.1), // nose
-    v3(4.1, -0.5, -2.0), // left wingtip
-    v3(-4.1, -0.5, -2.0), // right wingtip
-    v3(0, -0.98, -2.86), // lowest propeller tip
-    v3(0, -0.4, 0.9), // belly (index 4: belly-landing message)
-    v3(0, 0.75, 1.2), // canopy
-    v3(2.03, 1.14, -1.6), // fin tops
-    v3(-2.03, 1.14, -1.6),
-    v3(2.03, -1.6, -1.6), // fin bumper wheels
-    v3(-2.03, -1.6, -1.6),
+    v3(0, 0.05, 5.45), // nose
+    v3(4.1, -0.5, -1.65), // left wingtip
+    v3(-4.1, -0.5, -1.65), // right wingtip
+    v3(0, -0.98, -2.51), // lowest propeller tip
+    v3(0, -0.4, 1.25), // belly (index 4: belly-landing message)
+    v3(0, 0.75, 1.55), // canopy
+    v3(2.03, 1.14, -1.25), // fin tops
+    v3(-2.03, 1.14, -1.25),
+    v3(2.03, -1.6, -1.25), // fin bumper wheels
+    v3(-2.03, -1.6, -1.25),
   ],
-  guns: [v3(0.355, -0.24, 2.35), v3(-0.355, -0.24, 2.35), v3(0.38, -0.135, 2.81), v3(-0.38, -0.135, 2.81)],
+  guns: [v3(0.355, -0.24, 2.7), v3(-0.355, -0.24, 2.7), v3(0.38, -0.135, 3.16), v3(-0.38, -0.135, 3.16)],
 };
 
 const PROFILES: Record<AircraftType, Profile> = { p51: P51, j7w: J7W, sanka: SANKA };
