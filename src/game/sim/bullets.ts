@@ -11,7 +11,8 @@ export interface Bullet {
 export const MAX_BULLETS = 160;
 const MUZZLE_SPEED = 880; // m/s
 const FIRE_INTERVAL = 1 / 18; // s between tracer pairs
-const GUNS: V3[] = [v3(2.75, -0.3, 0.9), v3(-2.75, -0.3, 0.9), v3(3.1, -0.28, 0.75), v3(-3.1, -0.28, 0.75)];
+/** Muzzle positions in body space; swapped in place by applyAirframe. */
+export const GUNS: V3[] = [v3(2.75, -0.3, 0.9), v3(-2.75, -0.3, 0.9), v3(3.1, -0.28, 0.75), v3(-3.1, -0.28, 0.75)];
 
 export const bullets: Bullet[] = [];
 let cooldown = 0;
