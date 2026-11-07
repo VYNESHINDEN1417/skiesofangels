@@ -67,6 +67,9 @@ const SANKA: Profile = {
     { r: v3(1.34, -1.83, -0.36), steer: 0, brake: true },
     { r: v3(-1.34, -1.83, -0.36), steer: 0, brake: true },
     { r: v3(0, -1.83, 3.23), steer: -1, brake: false },
+    // Small bumper wheels under the fins catch over-rotation on takeoff and landing.
+    { r: v3(2.03, -1.6, -1.25), steer: 0, brake: false },
+    { r: v3(-2.03, -1.6, -1.25), steer: 0, brake: false },
   ],
   crash: [
     v3(0, 0.05, 5.45), // nose
@@ -77,8 +80,8 @@ const SANKA: Profile = {
     v3(0, 0.75, 1.55), // canopy
     v3(2.03, 1.14, -1.25), // fin tops
     v3(-2.03, 1.14, -1.25),
-    v3(2.03, -1.6, -1.25), // fin bumper wheels
-    v3(-2.03, -1.6, -1.25),
+    v3(2.03, -1.4, -1.25), // fin roots above the bumper wheels
+    v3(-2.03, -1.4, -1.25),
   ],
   guns: [v3(0.355, -0.24, 2.7), v3(-0.355, -0.24, 2.7), v3(0.38, -0.135, 3.16), v3(-0.38, -0.135, 3.16)],
 };
