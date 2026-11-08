@@ -23,3 +23,5 @@
 
 - The hangar menu is a state of the one scene (`useGameUi.inMenu`), not a separate route or camera system: the Stepper skips the sim, parks the aircraft (`parkInHangar`) and drives the camera from `runtime.menuCam`; Play resets to the runway spawn. Keeps one model, one camera owner.
 - Selectable aircraft are profiles in `src/game/sim/airframes.ts`: `applyAirframe` overrides `AIRFRAME` and swaps `WHEELS`/`CRASH_POINTS` in place, so one flight model flies every plane; `GameCanvas` applies it and swaps the model together. The J7W is a procedural low-poly model (`scene/Shinden.tsx`) in sim body axes, rigged through the same `runtime.rig`.
+
+- Post-crash replay is another state of the one scene (`useGameUi.replay`): the sim records a 30 Hz tape (`sim/replay.ts`), the Stepper hands off to `scene/replayCamera.ts` for pose + replay cameras, and `scene/videoRender.ts` renders the clean MP4 offline by switching R3F to `frameloop="never"` and calling `advance()` per frame (WebCodecs + mp4-muxer). Offline stepping keeps output at a true 60 fps on slow phones; overlays like the flight-path ribbon must hide when `runtime.replay.rendering` is set.

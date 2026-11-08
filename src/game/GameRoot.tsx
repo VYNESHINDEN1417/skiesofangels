@@ -11,6 +11,7 @@ import { HUD } from "./ui/HUD";
 import { MenuScreen } from "./ui/MenuScreen";
 import { OrbitPad } from "./ui/OrbitPad";
 import { PauseMenu } from "./ui/PauseMenu";
+import { ReplayScreen } from "./ui/ReplayScreen";
 
 /** Phones held upright pause the game and ask to rotate (landscape only). */
 function usePortraitPause() {
@@ -71,6 +72,7 @@ export function GameRoot() {
   usePortraitPause();
   useDevHooks();
   const inMenu = useGameUi((s) => s.inMenu);
+  const replay = useGameUi((s) => s.replay);
 
   return (
     <main className="flex h-dvh w-screen items-center justify-center bg-background">
@@ -87,6 +89,8 @@ export function GameRoot() {
         </SafeBoundary>
         {inMenu ? (
           <MenuScreen />
+        ) : replay ? (
+          <ReplayScreen />
         ) : (
           <>
             <OrbitPad />
