@@ -2,16 +2,18 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useRef, type RefObject } from "react";
 import * as THREE from "three";
 import { gyroRamp } from "../input/sensors";
-import { getAircraft, resetAircraft, runtime } from "../runtime";
+import { getAircraft, runtime } from "../runtime";
 import { useGameUi, useSettings } from "../settings";
 import { stepAircraft } from "../sim/aircraft";
 import { updateBullets } from "../sim/bullets";
 import { DEFAULT_CALIBRATION, tiltToStick } from "../sim/gyro";
 import { clamp, moveTowards } from "../sim/math";
 import { menuFollow, orbitFollow, type MenuCam } from "../sim/orbit";
+import { recordSample } from "../sim/replay";
 import { RUNWAY, surfaceHeight } from "../sim/terrain";
 import { HANGAR, WORLD } from "../sim/world";
 import { SKY } from "./Atmosphere";
+import { replayFrame } from "./replayCamera";
 
 /** Fixed physics step. */
 const H = 1 / 240;
@@ -23,7 +25,6 @@ const AXIS_X = new THREE.Vector3(1, 0, 0);
 const AXIS_Y = new THREE.Vector3(0, 1, 0);
 const CAM_ROT_LAG = 4.2; // 1/s
 const CAM_MOMENTUM = 0.012; // s of velocity the camera trails by
-const CRASH_RESPAWN_S = 3;
 
 /** Gentle expo so small tilts are precise and full tilt still reaches the stops. */
 const expo = (x: number) => Math.sign(x) * (0.45 * Math.abs(x) + 0.55 * x * x);
@@ -73,6 +74,7 @@ export function Stepper({
   });
   const orbitShown = useRef({ yaw: 0, pitch: 0 });
   const menuShown = useRef<MenuCam>({ ...runtime.menuCam });
+  const lastAc = useRef<unknown>(null);
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.1);
@@ -80,7 +82,12 @@ export function Stepper({
     const settings = useSettings.getState();
     const inp = runtime.input;
     const keys = inp.keys;
-    let ac = getAircraft();
+    const ac = getAircraft();
+    if (lastAc.current !== ac) {
+      lastAc.current = ac;
+      camReady.current = false;
+      acc.current = 0;
+    }
 
     // ---- Hangar menu: parked aircraft, free orbit/zoom camera, no sim ------
     if (ui.inMenu) {
@@ -118,6 +125,19 @@ export function Stepper({
       }
       camReady.current = false;
       acc.current = 0;
+      return;
+    }
+
+    // ---- Post-crash replay: recorded flight, replay cameras, no sim -------
+    if (ui.replay) {
+      const p = replayFrame(camera as THREE.PerspectiveCamera, aircraft.current, dt, ui.replayCam);
+      const light = sun.current;
+      if (light) {
+        light.position.copy(p).addScaledVector(SKY.sunDir, 500);
+        light.target.position.copy(p);
+        light.target.updateMatrixWorld();
+      }
+      camReady.current = false;
       return;
     }
 
@@ -166,17 +186,10 @@ export function Stepper({
           acc.current -= H;
           if (ac.crashed) break;
         }
+        recordSample(runtime.replay.tape, ac, ac.crashed !== null);
         if (ac.crashed) ui.setCrashed(ac.crashed);
       } else {
         runtime.crashTimer += dt;
-        if (runtime.crashTimer > CRASH_RESPAWN_S) {
-          resetAircraft();
-          ac = getAircraft();
-          ui.setThrottle(0);
-          ui.setCrashed(null);
-          camReady.current = false;
-          acc.current = 0;
-        }
       }
       updateBullets(dt, inp.fire || keys.has("Space"), ac, surfaceHeight);
     }
