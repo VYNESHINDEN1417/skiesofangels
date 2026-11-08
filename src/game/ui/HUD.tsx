@@ -1,9 +1,8 @@
 import { startReplay } from "../scene/replayCamera";
-import { respawn } from "../runtime";
 import { Crosshair, Pause, Smartphone } from "lucide-react";
 import { useEffect, useRef, type PointerEvent as RPointerEvent } from "react";
 import { requestGyroPermission } from "../input/sensors";
-import { runtime, toggleGear } from "../runtime";
+import { respawn, runtime, toggleGear } from "../runtime";
 import { useGameUi } from "../settings";
 import { toKnots } from "../sim/aircraft";
 
