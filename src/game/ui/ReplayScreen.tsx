@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronUp, Download, Pause, Play, X } from "lucide-react";
-import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from "react";
 import { runtime } from "../runtime";
 import { REPLAY_CAM } from "../scene/replayCamera";
 import { renderReplayVideo, VIDEO } from "../scene/videoRender";
@@ -125,7 +125,7 @@ function Joypad() {
   );
 }
 
-function HoldButton({ dir, children, label }: { dir: 1 | -1; children: React.ReactNode; label: string }) {
+function HoldButton({ dir, children, label }: { dir: 1 | -1; children: ReactNode; label: string }) {
   const set = (v: number) => {
     runtime.replay.free.vert = v;
   };
