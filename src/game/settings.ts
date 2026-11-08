@@ -114,7 +114,14 @@ interface GameUi {
   setThrottle: (t: number) => void;
   setSensor: (s: SensorStatus) => void;
   setCrashed: (c: string | null) => void;
+  /** Post-crash replay screen and its camera. */
+  replay: boolean;
+  replayCam: ReplayCam;
+  setReplay: (r: boolean) => void;
+  setReplayCam: (c: ReplayCam) => void;
 }
+
+export type ReplayCam = "orbit" | "wing" | "tail" | "cinematic" | "free";
 
 export const useGameUi = create<GameUi>()((set) => ({
   inMenu: true,
@@ -129,4 +136,8 @@ export const useGameUi = create<GameUi>()((set) => ({
   setThrottle: (t) => set({ throttle: Math.max(0, Math.min(1, t)) }),
   setSensor: (sensor) => set({ sensor }),
   setCrashed: (crashed) => set({ crashed }),
+  replay: false,
+  replayCam: "cinematic",
+  setReplay: (replay) => set({ replay }),
+  setReplayCam: (replayCam) => set({ replayCam }),
 }));

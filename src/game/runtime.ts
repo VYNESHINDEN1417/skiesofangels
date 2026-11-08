@@ -3,6 +3,8 @@
 import type { AircraftState } from "./sim/aircraft";
 import type { Calibration } from "./sim/gyro";
 import { MENU_CAM } from "./sim/orbit";
+import { clearTape, createTape } from "./sim/replay";
+import { useGameUi } from "./settings";
 import { parkInHangar, spawnOnRunway } from "./sim/world";
 
 export interface Rig {
@@ -38,6 +40,17 @@ export const runtime = {
   /** Point the world streams around (aircraft position). */
   focus: { x: 0, y: 0, z: 0 },
   crashTimer: 0,
+  /** Post-crash replay: flight recorder tape, playhead and camera state. */
+  replay: {
+    tape: createTape(),
+    t: 0,
+    playing: true,
+    speed: 1,
+    /** True while the video renderer drives the playhead frame by frame. */
+    rendering: false,
+    orbit: { yaw: 0, pitch: 0.25, dist: 24 },
+    free: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, moveX: 0, moveY: 0, vert: 0, ready: false },
+  },
 };
 
 export function getAircraft(): AircraftState {
@@ -49,6 +62,16 @@ export function getAircraft(): AircraftState {
 export function resetAircraft(state?: AircraftState) {
   runtime.aircraft = state ?? spawnOnRunway();
   runtime.crashTimer = 0;
+  clearTape(runtime.replay.tape);
+}
+
+/** After a crash: back to the runway with a fresh flight recording. */
+export function respawn() {
+  resetAircraft();
+  const ui = useGameUi.getState();
+  ui.setThrottle(0);
+  ui.setCrashed(null);
+  ui.setReplay(false);
 }
 
 /** Flip the landing gear lever (the sim moves the gear and refuses to raise it on the ground). */
