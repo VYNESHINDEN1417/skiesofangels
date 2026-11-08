@@ -13,6 +13,8 @@ import { Scatter } from "./scene/Scatter";
 import { Stepper } from "./scene/Stepper";
 import { Terrain } from "./scene/Terrain";
 import { Tracers } from "./scene/Tracers";
+import { FlightPath } from "./scene/FlightPath";
+import { threeBridge } from "./scene/videoRender";
 import { TERRAIN_DETAIL, useGameUi, useSettings } from "./settings";
 import { applyAirframe } from "./sim/airframes";
 import { parkInHangar } from "./sim/world";
@@ -24,6 +26,18 @@ function CameraRange({ far }: { far: number }) {
     camera.far = far;
     camera.updateProjectionMatrix();
   }, [camera, far]);
+  return null;
+}
+
+/** Lets the replay video renderer drive the canvas from outside React. */
+function ThreeBridge() {
+  const get = useThree((s) => s.get);
+  useEffect(() => {
+    threeBridge.get = get;
+    return () => {
+      threeBridge.get = null;
+    };
+  }, [get]);
   return null;
 }
 
@@ -116,6 +130,10 @@ export function GameCanvas() {
       <SafeBoundary name="tracers">
         <Tracers />
       </SafeBoundary>
+      <SafeBoundary name="flight path">
+        <FlightPath />
+      </SafeBoundary>
+      <ThreeBridge />
       <Stepper aircraft={aircraft} sun={sun} />
     </Canvas>
   );

@@ -1,3 +1,5 @@
+import { startReplay } from "../scene/replayCamera";
+import { respawn } from "../runtime";
 import { Crosshair, Pause, Smartphone } from "lucide-react";
 import { useEffect, useRef, type PointerEvent as RPointerEvent } from "react";
 import { requestGyroPermission } from "../input/sensors";
@@ -269,7 +271,25 @@ export function HUD() {
           <div className="absolute left-1/2 top-[38%] -translate-x-1/2 text-center">
             <div className="hud-panel px-5 py-3">
               <div className="font-mono text-lg font-bold tracking-widest text-hud-warn">{crashed.toUpperCase()}</div>
-              <div className="mt-1 text-xs text-hud-dim">Returning to the runway…</div>
+              <div className="pointer-events-auto mt-3 flex gap-2">
+                <button
+                  type="button"
+                  className="rounded-md bg-hud-amber px-4 py-2 font-mono text-sm font-bold tracking-widest text-hud-glass-strong"
+                  onClick={() => {
+                    startReplay();
+                    useGameUi.getState().setReplay(true);
+                  }}
+                >
+                  REPLAY
+                </button>
+                <button
+                  type="button"
+                  className="rounded-md border border-hud-line px-4 py-2 font-mono text-sm font-bold tracking-widest text-hud-ink"
+                  onClick={respawn}
+                >
+                  FLY AGAIN
+                </button>
+              </div>
             </div>
           </div>
         )}
