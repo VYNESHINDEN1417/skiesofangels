@@ -25,3 +25,6 @@
 - Selectable aircraft are profiles in `src/game/sim/airframes.ts`: `applyAirframe` overrides `AIRFRAME` and swaps `WHEELS`/`CRASH_POINTS` in place, so one flight model flies every plane; `GameCanvas` applies it and swaps the model together. The J7W is a procedural low-poly model (`scene/Shinden.tsx`) in sim body axes, rigged through the same `runtime.rig`.
 
 - Post-crash replay is another state of the one scene (`useGameUi.replay`): the sim records a 30 Hz tape (`sim/replay.ts`), the Stepper hands off to `scene/replayCamera.ts` for pose + replay cameras, and `scene/videoRender.ts` renders the clean MP4 offline by switching R3F to `frameloop="never"` and calling `advance()` per frame (WebCodecs + mp4-muxer). Offline stepping keeps output at a true 60 fps on slow phones; overlays like the flight-path ribbon must hide when `runtime.replay.rendering` is set.
+
+- Sound lives in `src/game/audio/sound.ts` (Web Audio, unlocked on first touch/key) and is driven once per frame from the Stepper; engine loops crossfade idle→flight and pitch up with the spooled throttle, the gun loop plays only while the trigger is held.
+- Tracers (`scene/Tracers.tsx`) deposit smoke pieces in world space from each round's muzzle `origin`; ripples, widening and age fade run in the vertex shader so the CPU only writes a ring of piece endpoints.
