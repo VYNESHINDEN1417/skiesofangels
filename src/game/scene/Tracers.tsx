@@ -183,8 +183,8 @@ export function Tracers() {
     if (!ui.paused) st.time += Math.min(delta, 0.1);
     const now = st.time;
     const u = smoke.material.uniforms;
-    u.uTime!.value = now;
-    u.uPx!.value = (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / Math.max(1, size.height);
+    u["uTime"]!.value = now;
+    u["uPx"]!.value = (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / Math.max(1, size.height);
 
     const S = smoke.start.array as Float32Array;
     const E = smoke.end.array as Float32Array;
