@@ -1,6 +1,7 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useRef, type RefObject } from "react";
 import * as THREE from "three";
+import { updateSound } from "../audio/sound";
 import { gyroRamp } from "../input/sensors";
 import { getAircraft, runtime } from "../runtime";
 import { useGameUi, useSettings } from "../settings";
@@ -18,7 +19,7 @@ import { replayFrame } from "./replayCamera";
 /** Fixed physics step. */
 const H = 1 / 240;
 /** Chase camera: offset behind/above the aircraft (body axes), rotation lag. */
-const CAM_OFFSET = new THREE.Vector3(0, 3.4, -17.5);
+const CAM_OFFSET = new THREE.Vector3(0, 2.7, -13.2);
 const CAM_LOOK = new THREE.Vector3(0, 1.6, 12);
 const CAM_LOOK_ORBIT = new THREE.Vector3(0, 1.2, 0);
 const AXIS_X = new THREE.Vector3(1, 0, 0);
@@ -88,6 +89,18 @@ export function Stepper({
       camReady.current = false;
       acc.current = 0;
     }
+
+    // ---- Sound: engine follows the spooled throttle, guns follow the trigger ----
+    const flying = !ui.inMenu && !ui.replay && !ui.paused && !ac.crashed;
+    updateSound(
+      {
+        active: flying,
+        engine: ac.engine,
+        speed: Math.hypot(ac.vel.x, ac.vel.y, ac.vel.z),
+        firing: flying && (inp.fire || keys.has("Space")),
+      },
+      dt,
+    );
 
     // ---- Hangar menu: parked aircraft, free orbit/zoom camera, no sim ------
     if (ui.inMenu) {
