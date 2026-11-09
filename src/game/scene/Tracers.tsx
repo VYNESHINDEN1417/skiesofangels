@@ -10,7 +10,9 @@ import { bullets, MAX_BULLETS, type Bullet } from "../sim/bullets";
 // diffuses, and fades by age — the oldest smoke, nearest the guns, goes first.
 
 /** Seconds a piece of smoke lives. */
-const SMOKE_LIFE = 1.0;
+const SMOKE_LIFE = 0.6;
+/** Peak smoke opacity (fresh smoke). */
+const SMOKE_OPACITY = 0.67;
 /** A trail piece is closed and a new one started every this many seconds. */
 const SEG_TIME = 1 / 30;
 /** Cross-sections per piece (resolution of the ripples). */
@@ -67,7 +69,7 @@ void main() {
   float w = max(worldW, 1.4 * uPx * dist); // never thinner than ~1.4 px
   p += side * aSide * w * 0.5;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
-  vAlpha = pow(1.0 - k, 1.5) * clamp(worldW / w, 0.35, 1.0) * 0.9;
+  vAlpha = pow(1.0 - k, 1.5) * clamp(worldW / w, 0.35, 1.0) * ${SMOKE_OPACITY.toFixed(3)};
   vSide = aSide;
 }
 `;
