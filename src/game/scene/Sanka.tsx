@@ -3,6 +3,7 @@ import { useLayoutEffect, useMemo } from "react";
 import * as THREE from "three";
 import sankaModel from "@/assets/models/sanka-mk-b.glb.asset.json";
 import { runtime } from "../runtime";
+import { splitSankaGear } from "./sankaGear";
 
 // The user's Rostock Sanka Mk. B, converted from their OBJ export: palette colours
 // baked to vertex colours, static parts merged, moving parts on their own hinge nodes.
@@ -78,6 +79,10 @@ export function SankaModel() {
     const gearL = turn("GearMainL", [0, 0, 1]);
     const gearR = turn("GearMainR", [0, 0, 1]);
     const nose = turn("GearNose", [1, 0, 0]);
+    const legL = nodes["GearMainL"] as THREE.Mesh | undefined;
+    const legR = nodes["GearMainR"] as THREE.Mesh | undefined;
+    const braceL = legL?.isMesh ? splitSankaGear(legL, 1) : () => {};
+    const braceR = legR?.isMesh ? splitSankaGear(legR, -1) : () => {};
 
     runtime.rig.surfaces = (e, a) => {
       // Canard: nose-up stick lowers its trailing edge (more lift up front).
@@ -96,6 +101,10 @@ export function SankaModel() {
       const leg = ease(0, 1, up) * GEAR_SWING.main;
       gearL(-leg); // mains fold inward towards the belly
       gearR(leg);
+      // Drag braces fold flat into the wing instead of swinging up through it.
+      const f = leg / GEAR_SWING.main;
+      braceL(-leg, f);
+      braceR(leg, f);
       nose(-ease(0, 0.9, up) * GEAR_SWING.nose); // nose leg folds forward; its door closes the bay
     };
     const raf = requestAnimationFrame(() =>
