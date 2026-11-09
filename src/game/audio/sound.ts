@@ -6,7 +6,9 @@ import guns from "@/assets/audio/guns.mp3.asset.json";
 /** Feel constants. */
 const MASTER = 0.8;
 const ENGINE_VOL = 0.75;
-const GUN_VOL = 0.85;
+const GUN_VOL = 2.2;
+/** Engine level while the trigger is held, so the guns cut through at full throttle. */
+const ENGINE_DUCK = 0.6;
 /** Throttle band where the idle loop hands over to the flight loop. */
 const XFADE_FROM = 0.1;
 const XFADE_TO = 0.45;
@@ -66,7 +68,14 @@ function unlock() {
   ctx = new AC();
   master = ctx.createGain();
   master.gain.value = MASTER;
-  master.connect(ctx.destination);
+  // Limiter: lets the boosted guns stay loud without crackling.
+  const limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.value = -6;
+  limiter.knee.value = 4;
+  limiter.ratio.value = 12;
+  limiter.attack.value = 0.003;
+  limiter.release.value = 0.12;
+  master.connect(limiter).connect(ctx.destination);
   gunGain = ctx.createGain();
   gunGain.gain.value = 0;
   gunGain.connect(master);
@@ -98,7 +107,7 @@ export function updateSound(f: SoundFrame, dt: number) {
 
   rpm += (f.engine - rpm) * (1 - Math.exp(-RPM_LAG * dt));
   const x = smoothstep(XFADE_FROM, XFADE_TO, rpm);
-  const on = f.active ? ENGINE_VOL : 0;
+  const on = f.active ? ENGINE_VOL * (f.firing ? ENGINE_DUCK : 1) : 0;
   const boost = SPEED_BOOST * Math.min(1, f.speed / 220);
   if (low) {
     smooth(low.gain.gain, Math.cos((x * Math.PI) / 2) * on, 0.08);
