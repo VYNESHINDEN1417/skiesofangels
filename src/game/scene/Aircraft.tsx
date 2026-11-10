@@ -1,8 +1,9 @@
 import { useGLTF } from "@react-three/drei";
-import { useLayoutEffect } from "react";
+import { useLayoutEffect, useMemo } from "react";
 import * as THREE from "three";
 import p51Model from "@/assets/models/p51-mustang.glb.asset.json";
-import { runtime } from "../runtime";
+import { runtime, type Rig } from "../runtime";
+import { copyModel, rememberPristine } from "./modelCopy";
 
 /** Real P-51D wingspan / model wingspan in file units. */
 export const MODEL_SCALE = 11.28 / 8.584;
@@ -30,8 +31,10 @@ function findBone(scene: THREE.Object3D, name: string) {
 }
 
 /** The uploaded P-51 with its own textures, pivoted on the centre of gravity. */
-export function AircraftModel() {
-  const { scene } = useGLTF(p51Model.url);
+export function AircraftModel({ rig }: { rig?: Rig } = {}) {
+  const { scene: loaded } = useGLTF(p51Model.url);
+  rememberPristine(loaded);
+  const scene = useMemo(() => (rig ? copyModel(loaded) : loaded), [loaded, rig]);
 
   useLayoutEffect(() => {
     scene.traverse((o) => {
@@ -57,7 +60,9 @@ export function AircraftModel() {
     const hinge = (name: string, modelAxis: (qRel: THREE.Quaternion) => THREE.Vector3) => {
       const bone = findBone(scene, name);
       if (!bone) return () => {};
-      const rest: THREE.Quaternion = (bone.userData["rest"] ??= bone.quaternion.clone());
+      const saved = bone.userData["rest"];
+      const rest: THREE.Quaternion = saved instanceof THREE.Quaternion ? saved : bone.quaternion.clone();
+      bone.userData["rest"] = rest;
       const qRel = rootInv.clone().multiply(bone.getWorldQuaternion(new THREE.Quaternion()));
       const axis = modelAxis(qRel).applyQuaternion(qRel.clone().invert()).normalize();
       return (angle: number) => {
@@ -88,15 +93,16 @@ export function AircraftModel() {
     const tail = hinge("GearTail", lateral);
     const tailBone = findBone(scene, "GearTail");
 
-    runtime.rig.surfaces = (e, a, r) => {
+    const R = rig ?? runtime.rig;
+    R.surfaces = (e, a, r) => {
       elevL(e * MAX.elevator);
       elevR(e * MAX.elevator);
       ailR(a * MAX.aileron); // right aileron up when rolling right
       ailL(-a * MAX.aileron);
       rudder(r * MAX.rudder);
     };
-    runtime.rig.spinner = spinner;
-    runtime.rig.gear = (position) => {
+    R.spinner = spinner;
+    R.gear = (position) => {
       // Retracting: legs fold first, then the inner doors close behind them
       // (and open first when the gear comes down).
       const up = 1 - position;
@@ -112,6 +118,7 @@ export function AircraftModel() {
       // The tail wheel well is shallow in this model: tuck the wheel fully out of sight.
       tailBone?.scale.setScalar(1 - 0.999 * ease(0.6, 0.9, up));
     };
+    if (rig) return () => void Object.assign(rig, { surfaces: undefined, spinner: undefined, gear: undefined });
     const raf = requestAnimationFrame(() =>
       document.querySelector("[data-game-root]")?.setAttribute("data-scene-ready", "1"),
     );
@@ -119,7 +126,7 @@ export function AircraftModel() {
       cancelAnimationFrame(raf);
       runtime.rig = {};
     };
-  }, [scene]);
+  }, [scene, rig]);
 
   return (
     <group scale={MODEL_SCALE} position={[-CG.x * MODEL_SCALE, -CG.y * MODEL_SCALE, -CG.z * MODEL_SCALE]}>

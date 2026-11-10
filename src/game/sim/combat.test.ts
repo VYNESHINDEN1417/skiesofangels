@@ -1,0 +1,82 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { steer } from "./ai";
+import { stepAircraft } from "./aircraft";
+import { applyAirframe, type AircraftType } from "./airframes";
+import { combat, ENEMY_RANGE, HP, resetCombat, spawnEnemies, stepCombat } from "./combat";
+import { len, sub, v3 } from "./math";
+import { RUNWAY, surfaceHeight } from "./terrain";
+import { spawnInAir, WORLD } from "./world";
+
+const DT = 1 / 60;
+
+/** Player flown by the autopilot in a gentle orbit over the airfield. */
+function run(type: AircraftType, seconds: number, onTick?: (t: number) => void) {
+  applyAirframe(type);
+  resetCombat();
+  const player = spawnInAir(500, 120);
+  for (let t = 0; t < seconds; t += DT) {
+    const c = steer(player, { x: Math.sin(t * 0.05), y: 0, z: Math.cos(t * 0.05) }, 0.8, WORLD);
+    for (let k = 0; k < 4; k++) stepAircraft(player, c, WORLD, DT / 4);
+    stepCombat(DT, player, type, false, WORLD, surfaceHeight);
+    onTick?.(t);
+  }
+  return player;
+}
+
+describe("combat rules", () => {
+  beforeEach(() => {
+    applyAirframe("p51");
+    resetCombat();
+  });
+
+  it("player starts with 400 health", () => {
+    expect(combat.playerHp).toBe(400);
+    expect(HP.player).toBe(400);
+  });
+
+  it("wingman spawns on the runway as the player's type with 200 health once the player is airborne", () => {
+    const player = spawnInAir(300, 100);
+    stepCombat(DT, player, "j7w", false, WORLD, surfaceHeight);
+    expect(combat.wingman?.type).toBe("j7w");
+    expect(combat.wingman?.hp).toBe(200);
+    expect(Math.abs(combat.wingman!.ac.pos.y - RUNWAY.height)).toBeLessThan(3);
+  });
+
+  it("four Sanka enemies with 100 health spawn 7 km from the friendly pair", () => {
+    const centre = v3(0, 600, 0);
+    spawnEnemies(centre, WORLD, 1.0);
+    expect(combat.enemies).toHaveLength(4);
+    for (const e of combat.enemies) {
+      expect(e.type).toBe("sanka");
+      expect(e.hp).toBe(100);
+    }
+    const lead = combat.enemies[0]!.ac.pos;
+    expect(Math.hypot(lead.x - centre.x, lead.z - centre.z)).toBeCloseTo(ENEMY_RANGE, 0);
+  });
+});
+
+describe("AI flight", () => {
+  for (const type of ["p51", "j7w", "sanka"] as AircraftType[]) {
+    it(`${type} wingman takes off and the enemies spawn`, () => {
+      run(type, 60);
+      const wm = combat.wingman!;
+      expect(wm.ac.crashed).toBeNull();
+      expect(wm.ac.onGround).toBe(false);
+      expect(combat.phase).toBe("battle");
+    });
+  }
+
+  it("enemies close in and engage within two minutes", () => {
+    let closest = Infinity;
+    const player = run("p51", 120, () => {
+      for (const e of combat.enemies) {
+        if (!e.ac.crashed) closest = Math.min(closest, len(sub(e.ac.pos, combat.wingman!.ac.pos)));
+      }
+    });
+    const crashedUnhurt = combat.enemies.filter((e) => e.ac.crashed && e.hp > 0).length;
+    console.log("closest", Math.round(closest), "playerHp", combat.playerHp, "wingHp", combat.wingman?.hp,
+      "enemyHp", combat.enemies.map((e) => `${e.hp}${e.ac.crashed ? "x" : ""}`), "player", player.crashed);
+    expect(closest).toBeLessThan(800);
+    expect(crashedUnhurt).toBe(0);
+  });
+});

@@ -2,7 +2,8 @@ import { useGLTF } from "@react-three/drei";
 import { useLayoutEffect, useMemo } from "react";
 import * as THREE from "three";
 import sankaModel from "@/assets/models/sanka-mk-b.glb.asset.json";
-import { runtime } from "../runtime";
+import { runtime, type Rig } from "../runtime";
+import { copyModel, rememberPristine } from "./modelCopy";
 import { splitSankaGear } from "./sankaGear";
 
 // The user's Rostock Sanka Mk. B, converted from their OBJ export: palette colours
@@ -46,8 +47,10 @@ function useNoseArt() {
   }, []);
 }
 
-export function SankaModel() {
-  const { scene } = useGLTF(sankaModel.url);
+export function SankaModel({ rig }: { rig?: Rig } = {}) {
+  const { scene: loaded } = useGLTF(sankaModel.url);
+  rememberPristine(loaded);
+  const scene = useMemo(() => (rig ? copyModel(loaded) : loaded), [loaded, rig]);
   const art = useNoseArt();
 
   useLayoutEffect(() => {
@@ -84,7 +87,8 @@ export function SankaModel() {
     const braceL = legL?.isMesh ? splitSankaGear(legL, 1) : () => {};
     const braceR = legR?.isMesh ? splitSankaGear(legR, -1) : () => {};
 
-    runtime.rig.surfaces = (e, a) => {
+    const R = rig ?? runtime.rig;
+    R.surfaces = (e, a) => {
       // Canard: nose-up stick lowers its trailing edge (more lift up front).
       canard(-e * MAX.canard);
       // Hinge axes point outboard-left, so + raises the trailing edge.
@@ -92,11 +96,11 @@ export function SankaModel() {
       ailL(-a * MAX.aileron);
     };
     // Contra-rotating: front three blades one way, rear three the other.
-    runtime.rig.spinner = (angle) => {
+    R.spinner = (angle) => {
       propF(angle);
       propR(-angle);
     };
-    runtime.rig.gear = (position) => {
+    R.gear = (position) => {
       const up = 1 - position;
       const leg = ease(0, 1, up) * GEAR_SWING.main;
       gearL(-leg); // mains fold inward towards the belly
@@ -107,6 +111,7 @@ export function SankaModel() {
       braceR(leg, f);
       nose(-ease(0, 0.9, up) * GEAR_SWING.nose); // nose leg folds forward; its door closes the bay
     };
+    if (rig) return () => void Object.assign(rig, { surfaces: undefined, spinner: undefined, gear: undefined });
     const raf = requestAnimationFrame(() =>
       document.querySelector("[data-game-root]")?.setAttribute("data-scene-ready", "1"),
     );
@@ -114,7 +119,7 @@ export function SankaModel() {
       cancelAnimationFrame(raf);
       runtime.rig = {};
     };
-  }, [scene]);
+  }, [scene, rig]);
 
   return (
     <group>

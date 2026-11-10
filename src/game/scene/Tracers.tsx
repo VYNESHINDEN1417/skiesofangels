@@ -18,7 +18,7 @@ const SEG_TIME = 1 / 30;
 /** Cross-sections per piece (resolution of the ripples). */
 const SUBDIV = 10;
 /** Ring of trail pieces; old ones are reused. */
-const MAX_SEGS = 3072;
+const MAX_SEGS = 8192;
 /** Smoke width (m) just behind the round and at the end of its life. */
 const WIDTH_START = 0.07;
 const WIDTH_END = 0.6;

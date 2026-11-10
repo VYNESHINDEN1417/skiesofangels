@@ -96,3 +96,8 @@ export function applyAirframe(type: AircraftType) {
   const guns = p.guns ?? P51.guns!;
   GUNS.splice(0, GUNS.length, ...guns.map((g) => ({ ...g })));
 }
+
+/** Muzzle positions (body space) for a type, without touching the active airframe. */
+export function profileGuns(type: AircraftType): V3[] {
+  return (PROFILES[type] ?? P51).guns ?? P51.guns!;
+}
