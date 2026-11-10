@@ -113,3 +113,14 @@ export function fireGuns(
     }
   }
 }
+
+/** Player-only guns (used until the combat system is wired into the game loop). */
+export function updateBullets(
+  dt: number,
+  firing: boolean,
+  ac: AircraftState | null,
+  surface: (x: number, z: number) => number,
+) {
+  moveBullets(dt, surface);
+  if (ac) fireGuns(playerGunner, dt, firing, ac, GUNS, "blue", 0, 10);
+}
