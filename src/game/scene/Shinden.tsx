@@ -2,7 +2,7 @@
 // Metres, body axes centred on the CG: +Z nose, +Y up, +X left wing (same as the sim).
 import { useLayoutEffect, useMemo } from "react";
 import * as THREE from "three";
-import { runtime } from "../runtime";
+import { runtime, type Rig } from "../runtime";
 
 const C = {
   green: new THREE.Color("#3f4a2e"),
