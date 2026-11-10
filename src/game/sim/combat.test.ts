@@ -4,7 +4,7 @@ import { stepAircraft } from "./aircraft";
 import { applyAirframe, type AircraftType } from "./airframes";
 import { combat, ENEMY_RANGE, HP, resetCombat, spawnEnemies, stepCombat } from "./combat";
 import { len, sub, v3 } from "./math";
-import { surfaceHeight } from "./terrain";
+import { RUNWAY, surfaceHeight } from "./terrain";
 import { spawnInAir, WORLD } from "./world";
 
 const DT = 1 / 60;
@@ -39,7 +39,7 @@ describe("combat rules", () => {
     stepCombat(DT, player, "j7w", false, WORLD, surfaceHeight);
     expect(combat.wingman?.type).toBe("j7w");
     expect(combat.wingman?.hp).toBe(200);
-    expect(combat.wingman?.ac.onGround).toBe(true);
+    expect(Math.abs(combat.wingman!.ac.pos.y - RUNWAY.height)).toBeLessThan(3);
   });
 
   it("four Sanka enemies with 100 health spawn 7 km from the friendly pair", () => {

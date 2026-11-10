@@ -194,6 +194,14 @@ function fight(p: AiPlane, target: AircraftState, threats: AircraftState[], worl
     const r = rightOf(me);
     return steer(me, norm(v3(r.x * p.side + dir.x * -0.3, 0.3, r.z * p.side + dir.z * -0.3)), 1, world, false);
   }
+  // Out of energy and no shot: extend in a shallow dive to get speed back.
+  const off = Math.acos(Math.min(1, dot(forwardOf(me), dir)));
+  if (me.airspeed < 62 && (dist > 300 || off > 0.5)) {
+    p.firing = false;
+    const f = forwardOf(me);
+    const h = Math.hypot(f.x, f.z) || 1;
+    return steer(me, norm(v3(f.x / h + dir.x * 0.3, -0.3, f.z / h + dir.z * 0.3)), 1, world, false);
+  }
   const lead = dist < 900 ? gunLead(me, target) : v3(target.pos.x + target.vel.x * 2, target.pos.y + target.vel.y * 2, target.pos.z + target.vel.z * 2);
   const aim = norm(sub(lead, me.pos));
   // Closing too fast from behind: chop power so we don't overshoot.
@@ -224,7 +232,7 @@ function flyWingman(p: AiPlane, player: Blue, world: WorldQuery, dt: number): Co
     if (me.onGround) return takeoff(me, RUNWAY.x, 44);
     const f = forwardOf(me);
     const h = Math.hypot(f.x, f.z) || 1;
-    return steer(me, norm(v3(f.x / h, 0.28, f.z / h)), 1, world);
+    return steer(me, norm(v3(f.x / h, 0.14, f.z / h)), 1, world);
   }
   me.gearDown = false;
   // Engage the nearest enemy within 2.5 km of the wingman or the player.
