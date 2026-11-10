@@ -176,7 +176,7 @@ function buildParts() {
 }
 
 /** The J7W1 Shinden, rigged through runtime.rig like the P-51. */
-export function ShindenModel() {
+export function ShindenModel({ rig }: { rig?: Rig } = {}) {
   const { geos: g, mats: m } = useMemo(buildParts, []);
   const refs = useMemo(
     () => ({
@@ -196,7 +196,8 @@ export function ShindenModel() {
 
   useLayoutEffect(() => {
     const r = refs;
-    runtime.rig.surfaces = (e, a, rud) => {
+    const R = rig ?? runtime.rig;
+    R.surfaces = (e, a, rud) => {
       // Canard: nose-up stick lowers the canard flaps (more lift up front).
       r.flapL.rotation.x = -e * MAX.canard;
       r.flapR.rotation.x = -e * MAX.canard;
@@ -205,16 +206,17 @@ export function ShindenModel() {
       r.rudL.rotation.y = rud * MAX.rudder;
       r.rudR.rotation.y = rud * MAX.rudder;
     };
-    runtime.rig.spinner = (angle) => {
+    R.spinner = (angle) => {
       r.prop.rotation.z = -angle;
     };
-    runtime.rig.gear = (position) => {
+    R.gear = (position) => {
       const up = 1 - position;
       const swing = ease(0, 1, up) * (Math.PI / 2);
       r.legL.rotation.z = swing; // mains fold outboard under the wing
       r.legR.rotation.z = -swing;
       r.legN.rotation.x = swing; // nose leg folds aft
     };
+    if (rig) return () => void Object.assign(rig, { surfaces: undefined, spinner: undefined, gear: undefined });
     const raf = requestAnimationFrame(() =>
       document.querySelector("[data-game-root]")?.setAttribute("data-scene-ready", "1"),
     );
@@ -222,7 +224,7 @@ export function ShindenModel() {
       cancelAnimationFrame(raf);
       runtime.rig = {};
     };
-  }, [refs]);
+  }, [refs, rig]);
 
   const shadow = { castShadow: true, receiveShadow: false };
   const top = WING_Y + 0.085;

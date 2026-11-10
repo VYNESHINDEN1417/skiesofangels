@@ -16,7 +16,7 @@ export const ENEMY_TYPE: AircraftType = "sanka";
 /** Enemies appear this far (m) from the player and wingman. */
 export const ENEMY_RANGE = 7000;
 /** Damage per round that connects. */
-export const DAMAGE = { player: 10, ai: 5 };
+export const DAMAGE = { player: 10, ai: 3 };
 /** Hit sphere around each aircraft (m). */
 export const HIT_RADIUS = 5;
 /** Wingman counts as airborne (enemies may spawn) above this height (m). */
@@ -93,7 +93,7 @@ function makePlane(role: Role, type: AircraftType, ac: AircraftState): AiPlane {
     target: -1,
     burst: 0,
     rest: Math.random(),
-    spread: role === "wingman" ? 0.006 : 0.009 + Math.random() * 0.004,
+    spread: role === "wingman" ? 0.008 : 0.014 + Math.random() * 0.006,
     side: 1,
   };
 }
