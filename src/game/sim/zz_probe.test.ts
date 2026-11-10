@@ -16,12 +16,12 @@ it("probe", () => {
     stepCombat(DT, player, "p51", false, WORLD, surfaceHeight);
     const wm = combat.wingman;
     if (wm?.firing) shots++;
-    if (Math.abs(t % 5) < DT && combat.enemies.length) {
+    if (Math.abs(t % 1) < DT && t < 30 && combat.enemies.length) {
       const e = combat.enemies.map(e => { const tg = e.target===0?player:wm!.ac; const d=len(sub(tg.pos,e.ac.pos)); const ang=Math.acos(dot(forwardOf(e.ac), norm(sub(tg.pos,e.ac.pos)))); return `${Math.round(d)}/${Math.round(ang*57)}°/${Math.round(e.ac.pos.y)}${e.firing?"F":""}`});
       const tgt = combat.enemies.find(x=>x.id===wm?.target);
       const wd = tgt? Math.round(len(sub(tgt.ac.pos, wm!.ac.pos))):-1;
       const wa = tgt? Math.round(Math.acos(dot(forwardOf(wm!.ac), norm(sub(tgt.ac.pos,wm!.ac.pos))))*57):-1;
-      console.log(Math.round(t), "P", combat.playerHp, Math.round(player.pos.y), "W", wm?.hp, Math.round(wm!.ac.pos.y), Math.round(wm!.ac.airspeed), "wt", wd, wa, "shots", shots, e.join(" "));
+      console.log(combat.enemies.map(e=>e.ac.crashed).join("|"), Math.round(t), "P", combat.playerHp, Math.round(player.pos.y), "W", wm?.hp, Math.round(wm!.ac.pos.y), Math.round(wm!.ac.airspeed), "wt", wd, wa, "shots", shots, e.join(" "));
     }
   }
 });
