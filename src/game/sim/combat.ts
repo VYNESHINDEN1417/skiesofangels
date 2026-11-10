@@ -119,11 +119,11 @@ export function spawnEnemies(centre: V3, world: WorldQuery, bearing = Math.rando
     [150, -90],
   ];
   combat.enemies = slots.slice(0, ENEMY_COUNT).map(([side, back]) => {
-    // side/back are in the formation frame (forward = towards the centre).
+    // side/back are in the formation frame: forward = towards the centre, right = pilot's right.
     const fx = -dx;
     const fz = -dz;
-    const x = centre.x + dx * ENEMY_RANGE + -fz * side! * -1 + fx * back!;
-    const z = centre.z + dz * ENEMY_RANGE + fx * side! * -1 + fz * back!;
+    const x = centre.x + dx * ENEMY_RANGE - fz * side! + fx * back!;
+    const z = centre.z + dz * ENEMY_RANGE + fx * side! + fz * back!;
     const ground = Math.max(world.groundHeight(x, z), world.waterLevel);
     const s = createAircraft(v3(x, Math.max(alt, ground + 350), z), heading, 0, 140);
     s.engine = 1;
