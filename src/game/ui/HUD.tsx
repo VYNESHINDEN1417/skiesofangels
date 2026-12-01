@@ -5,6 +5,7 @@ import { requestGyroPermission } from "../input/sensors";
 import { respawn, runtime, toggleGear } from "../runtime";
 import { useGameUi } from "../settings";
 import { toKnots } from "../sim/aircraft";
+import { CombatReadout } from "./CombatReadout";
 
 /** Writes fast-changing numbers straight to the DOM (no React re-renders). */
 function useLiveReadouts() {
@@ -223,6 +224,8 @@ export function HUD() {
   const crashed = useGameUi((s) => s.crashed);
 
   return (
+    <>
+    <CombatReadout />
     <div className="hud-safe select-none">
       <div className="relative h-full w-full">
         {/* Top centre: pause + status */}
@@ -294,5 +297,6 @@ export function HUD() {
         )}
       </div>
     </div>
+    </>
   );
 }

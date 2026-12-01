@@ -4,7 +4,10 @@ import { GameCanvas } from "./GameCanvas";
 import { useFirstTap, useKeyboard, useTiltSensor } from "./input/sensors";
 import { getAircraft, resetAircraft, runtime } from "./runtime";
 import { SafeBoundary } from "./SafeBoundary";
-import { useGameUi } from "./settings";
+import { useGameUi, useSettings } from "./settings";
+import { combat, stepCombat } from "./sim/combat";
+import { steer } from "./sim/ai";
+import { surfaceHeight } from "./sim/terrain";
 import { createAircraft, stepAircraft, type Controls } from "./sim/aircraft";
 import { spawnInAir, WORLD } from "./sim/world";
 import { HUD } from "./ui/HUD";
@@ -37,6 +40,19 @@ function useDevHooks() {
     }
     (window as unknown as { __game: unknown }).__game = {
       runtime,
+      combat,
+      /** Accelerates the real combat flow with a cautious player pilot for browser checks. */
+      combatSim(seconds: number) {
+        const ac = getAircraft();
+        const type = useSettings.getState().aircraft;
+        for (let t = 0; t < seconds; t += 1 / 60) {
+          const ctl = steer(ac, { x: Math.sin(t * 0.05), y: 0, z: Math.cos(t * 0.05) }, 0.8, WORLD);
+          for (let k = 0; k < 4; k++) stepAircraft(ac, ctl, WORLD, 1 / 240);
+          stepCombat(1 / 60, ac, type, false, WORLD, surfaceHeight);
+          if (ac.crashed || combat.playerHp <= 0) break;
+        }
+        return { phase: combat.phase, wingmanAirborne: !combat.wingman?.ac.onGround, enemies: combat.enemies.length };
+      },
       get state() {
         return getAircraft();
       },

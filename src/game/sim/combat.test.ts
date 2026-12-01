@@ -39,7 +39,9 @@ describe("combat rules", () => {
     stepCombat(DT, player, "j7w", false, WORLD, surfaceHeight);
     expect(combat.wingman?.type).toBe("j7w");
     expect(combat.wingman?.hp).toBe(200);
-    expect(Math.abs(combat.wingman!.ac.pos.y - RUNWAY.height)).toBeLessThan(3);
+    const wm = combat.wingman;
+    if (!wm) throw new Error("Wingman was not spawned");
+    expect(Math.abs(wm.ac.pos.y - RUNWAY.height)).toBeLessThan(3);
   });
 
   it("four Sanka enemies with 100 health spawn 7 km from the friendly pair", () => {
@@ -50,8 +52,41 @@ describe("combat rules", () => {
       expect(e.type).toBe("sanka");
       expect(e.hp).toBe(100);
     }
-    const lead = combat.enemies[0]!.ac.pos;
+    const first = combat.enemies[0];
+    if (!first) throw new Error("Enemy flight was not spawned");
+    const lead = first.ac.pos;
     expect(Math.hypot(lead.x - centre.x, lead.z - centre.z)).toBeCloseTo(ENEMY_RANGE, 0);
+  });
+});
+
+describe("combat lifecycle", () => {
+  beforeEach(() => { applyAirframe("p51"); resetCombat(); });
+  it("does not spawn a wingman while the player is still on the runway", () => {
+    const player = spawnInAir(300, 100);
+    player.onGround = true;
+    stepCombat(DT, player, "p51", false, WORLD, surfaceHeight);
+    expect(combat.wingman).toBeNull();
+  });
+  it("waits for the wingman to be airborne before spawning four enemies", () => {
+    const player = spawnInAir(300, 100);
+    stepCombat(DT, player, "p51", false, WORLD, surfaceHeight);
+    stepCombat(DT, player, "p51", false, WORLD, surfaceHeight);
+    expect(combat.enemies).toHaveLength(0);
+    const wm = combat.wingman;
+    if (!wm) throw new Error("Wingman was not spawned");
+    wm.ac = spawnInAir(300, 100);
+    stepCombat(DT, player, "p51", false, WORLD, surfaceHeight);
+    expect(combat.enemies).toHaveLength(4);
+  });
+  it("clears the previous wingman and enemies and restores 400 player health on reset", () => {
+    stepCombat(DT, spawnInAir(300, 100), "p51", false, WORLD, surfaceHeight);
+    spawnEnemies(v3(0, 600, 0), WORLD, 0);
+    combat.playerHp = 20;
+    resetCombat();
+    expect(combat.playerHp).toBe(400);
+    expect(combat.wingman).toBeNull();
+    expect(combat.enemies).toHaveLength(0);
+    expect(combat.phase).toBe("idle");
   });
 });
 
@@ -59,7 +94,8 @@ describe("AI flight", () => {
   for (const type of ["p51", "j7w", "sanka"] as AircraftType[]) {
     it(`${type} wingman takes off and the enemies spawn`, () => {
       run(type, 60);
-      const wm = combat.wingman!;
+      const wm = combat.wingman;
+      if (!wm) throw new Error("Wingman was not spawned");
       expect(wm.ac.crashed).toBeNull();
       expect(wm.ac.onGround).toBe(false);
       expect(combat.phase).toBe("battle");
@@ -70,7 +106,8 @@ describe("AI flight", () => {
     let closest = Infinity;
     const player = run("p51", 120, () => {
       for (const e of combat.enemies) {
-        if (!e.ac.crashed) closest = Math.min(closest, len(sub(e.ac.pos, combat.wingman!.ac.pos)));
+        const wm = combat.wingman;
+        if (!e.ac.crashed && wm) closest = Math.min(closest, len(sub(e.ac.pos, wm.ac.pos)));
       }
     });
     const crashedUnhurt = combat.enemies.filter((e) => e.ac.crashed && e.hp > 0).length;

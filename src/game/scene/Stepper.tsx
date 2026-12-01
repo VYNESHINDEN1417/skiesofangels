@@ -6,7 +6,7 @@ import { gyroRamp } from "../input/sensors";
 import { getAircraft, runtime } from "../runtime";
 import { useGameUi, useSettings } from "../settings";
 import { stepAircraft } from "../sim/aircraft";
-import { updateBullets } from "../sim/bullets";
+import { playerDown, stepCombat } from "../sim/combat";
 import { DEFAULT_CALIBRATION, tiltToStick } from "../sim/gyro";
 import { clamp, moveTowards } from "../sim/math";
 import { menuFollow, orbitFollow, type MenuCam } from "../sim/orbit";
@@ -199,12 +199,13 @@ export function Stepper({
           acc.current -= H;
           if (ac.crashed) break;
         }
-        recordSample(runtime.replay.tape, ac, ac.crashed !== null);
-        if (ac.crashed) ui.setCrashed(ac.crashed);
       } else {
         runtime.crashTimer += dt;
       }
-      updateBullets(dt, inp.fire || keys.has("Space"), ac, surfaceHeight);
+      stepCombat(dt, ac, settings.aircraft, inp.fire || keys.has("Space"), WORLD, surfaceHeight);
+      if (playerDown() && !ac.crashed) ac.crashed = "Shot down";
+      recordSample(runtime.replay.tape, ac, ac.crashed !== null);
+      if (ac.crashed && !ui.crashed) ui.setCrashed(ac.crashed);
     }
 
     // ---- Draw state ---------------------------------------------------------

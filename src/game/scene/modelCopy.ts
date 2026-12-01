@@ -13,5 +13,5 @@ export function rememberPristine(scene: THREE.Object3D) {
 /** A fresh, independently rigged copy of a loaded model. */
 export function copyModel(scene: THREE.Object3D) {
   rememberPristine(scene);
-  return clone(pristine.get(scene)!);
+  return clone(pristine.get(scene) ?? scene);
 }

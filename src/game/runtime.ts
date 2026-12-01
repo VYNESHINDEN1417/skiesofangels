@@ -2,6 +2,7 @@
 // HUD. Lives outside React so nothing re-renders at 60 Hz.
 import type { AircraftState } from "./sim/aircraft";
 import type { Calibration } from "./sim/gyro";
+import { resetCombat } from "./sim/combat";
 import { MENU_CAM } from "./sim/orbit";
 import { clearTape, createTape } from "./sim/replay";
 import { useGameUi } from "./settings";
@@ -60,6 +61,7 @@ export function getAircraft(): AircraftState {
 }
 
 export function resetAircraft(state?: AircraftState) {
+  resetCombat();
   runtime.aircraft = state ?? spawnOnRunway();
   runtime.crashTimer = 0;
   clearTape(runtime.replay.tape);

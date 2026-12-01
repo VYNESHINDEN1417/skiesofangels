@@ -28,3 +28,5 @@
 
 - Sound lives in `src/game/audio/sound.ts` (Web Audio, unlocked on first touch/key) and is driven once per frame from the Stepper; engine loops crossfade idle→flight and pitch up with the spooled throttle, the gun loop plays only while the trigger is held.
 - Tracers (`scene/Tracers.tsx`) deposit smoke pieces in world space from each round's muzzle `origin`; ripples, widening and age fade run in the vertex shader so the CPU only writes a ring of piece endpoints.
+- Combat advances once in the Stepper after player physics; resetAircraft clears combat, and fixed AiAircraft slots draw independently rigged pristine model copies, so AI never mutates the player's rig or survives a new flight. Menu/replay freeze combat and hide AI models; replay currently records only the player.
+- Dev-only `__game.combat` exposes live combat and `combatSim(seconds)` accelerates the same combat step with a cautious player pilot for takeoff-to-battle checks.

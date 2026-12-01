@@ -4,6 +4,7 @@ import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { SafeBoundary } from "./SafeBoundary";
 import { Airfield } from "./scene/Airfield";
+import { AiAircraft } from "./scene/AiAircraft";
 import { resetAircraft } from "./runtime";
 import { AircraftModel } from "./scene/Aircraft";
 import { SankaModel } from "./scene/Sanka";
@@ -127,6 +128,7 @@ export function GameCanvas() {
           <ActiveAircraft />
         </SafeBoundary>
       </group>
+      <AiAircraft />
       <SafeBoundary name="tracers">
         <Tracers />
       </SafeBoundary>

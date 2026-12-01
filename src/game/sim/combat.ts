@@ -112,7 +112,7 @@ export function spawnEnemies(centre: V3, world: WorldQuery, bearing = Math.rando
   const heading = Math.atan2(-dx, -dz); // face back towards the centre (heading 0 = +Z)
   const alt = Math.min(2500, Math.max(500, centre.y + 150));
   // Finger-four offsets: lead, wingman, element lead, element wingman (right, back).
-  const slots = [
+  const slots: [number, number][] = [
     [0, 0],
     [-60, -50],
     [90, -40],
@@ -122,8 +122,8 @@ export function spawnEnemies(centre: V3, world: WorldQuery, bearing = Math.rando
     // side/back are in the formation frame: forward = towards the centre, right = pilot's right.
     const fx = -dx;
     const fz = -dz;
-    const x = centre.x + dx * ENEMY_RANGE - fz * side! + fx * back!;
-    const z = centre.z + dz * ENEMY_RANGE + fx * side! + fz * back!;
+    const x = centre.x + dx * ENEMY_RANGE - fz * side + fx * back;
+    const z = centre.z + dz * ENEMY_RANGE + fx * side + fz * back;
     const ground = Math.max(world.groundHeight(x, z), world.waterLevel);
     const s = createAircraft(v3(x, Math.max(alt, ground + 350), z), heading, 0, 140);
     s.engine = 1;
@@ -284,7 +284,8 @@ function flyEnemy(p: AiPlane, index: number, blues: Blue[], world: WorldQuery, d
   }
   // First two go for the player, the other two for the wingman; switch when one is down.
   const preferred = blues[index < 2 ? 0 : 1];
-  const t = preferred && preferred.alive ? preferred : alive[0]!;
+  const t = preferred && preferred.alive ? preferred : alive[0];
+  if (!t) return { pitch: 0, roll: 0, yaw: 0, throttle: 0.8, assist: true };
   p.target = t.id;
   return fight(p, t.ac, alive.map((b) => b.ac), world, dt);
 }
@@ -314,8 +315,7 @@ export function stepCombat(
   const wm = combat.wingman;
   if (combat.phase === "wingman" && playerAlive && !player.onGround && agl > 30) {
     const wmUp = wm && !wm.ac.onGround && wm.ac.pos.y - surface(wm.ac.pos.x, wm.ac.pos.z) > AIRBORNE_AGL;
-    const wmLost = !wm || !isAlive(wm);
-    if (wmUp || wmLost) {
+    if (wmUp && wm && isAlive(wm)) {
       const c = wm && isAlive(wm)
         ? v3((player.pos.x + wm.ac.pos.x) / 2, (player.pos.y + wm.ac.pos.y) / 2, (player.pos.z + wm.ac.pos.z) / 2)
         : v3(player.pos.x, player.pos.y, player.pos.z);
@@ -324,9 +324,10 @@ export function stepCombat(
   }
 
   // ---- Pilots -----------------------------------------------------------
-  const blues: Blue[] = [{ id: 0, ac: player, alive: playerAlive }];
+  const playerBlue: Blue = { id: 0, ac: player, alive: playerAlive };
+  const blues: Blue[] = [playerBlue];
   if (wm) blues.push({ id: wm.id, ac: wm.ac, alive: isAlive(wm) });
-  if (wm && !wm.ac.crashed) wm.controls = wm.hp > 0 ? flyWingman(wm, blues[0]!, world, dt) : DEAD;
+  if (wm && !wm.ac.crashed) wm.controls = wm.hp > 0 ? flyWingman(wm, playerBlue, world, dt) : DEAD;
   combat.enemies.forEach((e, i) => {
     if (e.ac.crashed) return;
     e.controls = e.hp > 0 ? flyEnemy(e, i, blues, world, dt) : DEAD;
