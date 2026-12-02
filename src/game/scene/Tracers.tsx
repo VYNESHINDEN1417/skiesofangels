@@ -12,7 +12,7 @@ import { bullets, MAX_BULLETS, type Bullet } from "../sim/bullets";
 /** Seconds a piece of smoke lives. */
 const SMOKE_LIFE = 0.6;
 /** Peak smoke opacity (fresh smoke). */
-const SMOKE_OPACITY = 0.67;
+const SMOKE_OPACITY = 0.42;
 /** A trail piece is closed and a new one started every this many seconds. */
 const SEG_TIME = 1 / 30;
 /** Cross-sections per piece (resolution of the ripples). */
@@ -20,8 +20,8 @@ const SUBDIV = 10;
 /** Ring of trail pieces; old ones are reused. */
 const MAX_SEGS = 8192;
 /** Smoke width (m) just behind the round and at the end of its life. */
-const WIDTH_START = 0.07;
-const WIDTH_END = 0.6;
+const WIDTH_START = 0.04;
+const WIDTH_END = 0.32;
 /** Ripple amplitude (m) fresh and fully diffused. */
 const WAVE_START = 0.04;
 const WAVE_END = 0.55;
@@ -66,7 +66,7 @@ void main() {
   float dist = length(toCam);
   vec3 side = normalize(cross(dir, toCam / max(dist, 1e-3)));
   float worldW = ${WIDTH_START.toFixed(3)} + ${(WIDTH_END - WIDTH_START).toFixed(3)} * k;
-  float w = max(worldW, 1.4 * uPx * dist); // never thinner than ~1.4 px
+  float w = max(worldW, 0.9 * uPx * dist); // never thinner than ~0.9 px
   p += side * aSide * w * 0.5;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
   vAlpha = pow(1.0 - k, 1.5) * clamp(worldW / w, 0.35, 1.0) * ${SMOKE_OPACITY.toFixed(3)};
