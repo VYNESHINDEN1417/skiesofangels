@@ -1,9 +1,9 @@
 // Swipe-to-orbit maths for the chase camera. Pure TypeScript.
 
 export const ORBIT = {
-  radPerPx: 0.0085, // swipe sensitivity
-  pitchMin: -0.9, // rad, camera below the aircraft
-  pitchMax: 1.25, // rad, camera above the aircraft
+  radPerPx: 0.011, // a comfortable full 360° swipe across a phone
+  pitchMin: -82 * Math.PI / 180, // peek from almost directly underneath
+  pitchMax: 82 * Math.PI / 180, // peek from almost directly overhead
   follow: 9, // 1/s — how quickly the camera glides to the swiped angle
   tapSlopPx: 12, // a touch moving less than this is a tap, not a swipe
   doubleTapMs: 320,

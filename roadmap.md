@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Spawn the wingman after 30 m of runway travel, tighten formation, smooth/de-synchronise enemy squads, and allow near-full camera orbiting.
 - [x] Bring wingman formation closer and soften enemy gunnery/dogfight difficulty.
 - [x] Replace aircraft labels/health bars with distant red enemy triangles, add a black gunsight, and thin/fade tracer smoke.
 - [x] Activate existing wingman/enemy simulation, independent aircraft models and combat health display; verify takeoff-to-battle flow.

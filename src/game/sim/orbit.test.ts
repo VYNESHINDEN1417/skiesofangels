@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import { ORBIT, orbitDrag, orbitFollow } from "./orbit";
 
 describe("camera orbit", () => {
-  it("swiping moves the camera around the aircraft and clamps how far over/under it goes", () => {
-    const o = orbitDrag({ yaw: 0, pitch: 0 }, 100, 0);
-    expect(o.yaw).toBeCloseTo(-100 * ORBIT.radPerPx);
+  it("allows a full horizontal orbit and near-overhead/underneath views", () => {
+    const fullTurn = orbitDrag({ yaw: 0, pitch: 0 }, 2 * Math.PI / ORBIT.radPerPx, 0);
+    expect(fullTurn.yaw).toBeCloseTo(0);
+    expect(ORBIT.pitchMax).toBeCloseTo(82 * Math.PI / 180);
+    expect(ORBIT.pitchMin).toBeCloseTo(-82 * Math.PI / 180);
     expect(orbitDrag({ yaw: 0, pitch: 0 }, 0, 10000).pitch).toBe(ORBIT.pitchMax);
     expect(orbitDrag({ yaw: 0, pitch: 0 }, 0, -10000).pitch).toBe(ORBIT.pitchMin);
   });

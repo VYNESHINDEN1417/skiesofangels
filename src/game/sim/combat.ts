@@ -5,7 +5,7 @@ import { steer, takeoff, toward, forwardOf, rightOf } from "./ai";
 import { createAircraft, stepAircraft, type AircraftState, type Controls, type WorldQuery } from "./aircraft";
 import { applyAirframe, profileGuns, type AircraftType } from "./airframes";
 import { bullets, fireGuns, GUN_BORE, GUNS, moveBullets, MUZZLE_SPEED, newGunner, playerGunner, type Bullet, type Gunner, type Team } from "./bullets";
-import { dot, len, norm, qRotate, sub, v3, type V3 } from "./math";
+import { clamp, dot, len, moveTowards, norm, qRotate, smoothstep, sub, v3, type V3 } from "./math";
 import { RUNWAY } from "./terrain";
 import { spawnOnRunway } from "./world";
 
@@ -16,9 +16,13 @@ export const ENEMY_TYPE: AircraftType = "sanka";
 /** Enemies appear this far (m) from the player and wingman. */
 export const ENEMY_RANGE = 7000;
 /** Damage per round that connects. */
-export const DAMAGE = { player: 10, ai: 3, enemy: 2 };
-export const WINGMAN_FORMATION = { side: 25, back: 18, above: 3, engageRange: 1200 };
-export const ENEMY_GUNNERY = { spread: 0.028, spreadVariation: 0.012, range: 450, burst: 0.25, burstVariation: 0.2, rest: 1.8, restVariation: 1.2 };
+export const DAMAGE = { player: 10, ai: 3, enemy: 0.75 };
+/** Runway travel before the wingman appears (m). */
+export const WINGMAN_SPAWN_DISTANCE = 30;
+export const WINGMAN_FORMATION = { side: 16, back: 8, above: 1.5, engageRange: 1200 };
+export const ENEMY_GUNNERY = { spread: 0.04, spreadVariation: 0.018, range: 380, burst: 0.14, burstVariation: 0.1, rest: 2.6, restVariation: 1.4 };
+/** Gentle enemy handling: wide, readable curves instead of synchronised snap turns. */
+export const ENEMY_HANDLING = { pitch: 0.6, roll: 0.72, yaw: 0.65, pitchRate: 1.4, rollRate: 1.8, yawRate: 2 };
 /** Hit sphere around each aircraft (m). */
 export const HIT_RADIUS = 5;
 /** Wingman counts as airborne (enemies may spawn) above this height (m). */
@@ -48,6 +52,10 @@ export interface AiPlane {
   /** Per-pilot gunnery scatter (rad) and formation slot side. */
   spread: number;
   side: number;
+  /** Independent steering memory and timing keep the squad out of lockstep. */
+  aim: V3;
+  response: number;
+  phase: number;
 }
 
 /** The player as a combat participant (state lives in runtime). */
@@ -94,15 +102,19 @@ function makePlane(role: Role, type: AircraftType, ac: AircraftState): AiPlane {
     firing: false,
     target: -1,
     burst: 0,
-    rest: Math.random(),
+    rest: role === "enemy" ? 1.5 + Math.random() * 2 : Math.random(),
     spread: role === "wingman" ? 0.008 : ENEMY_GUNNERY.spread + Math.random() * ENEMY_GUNNERY.spreadVariation,
     side: 1,
+    aim: forwardOf(ac),
+    response: 0.65 + Math.random() * 0.2,
+    phase: Math.random() * Math.PI * 2,
   };
 }
 
-/** Wingman on the runway start, identical to the player's aircraft (active airframe). */
+/** Wingman at the runway start, on the player's right, identical to the active airframe. */
 export function spawnWingman(type: AircraftType) {
   const s = spawnOnRunway();
+  s.pos.x -= 12; // Abreast of the player's lane, but 30 m behind when triggered.
   combat.wingman = makePlane("wingman", type, s);
   combat.phase = "wingman";
 }
@@ -120,7 +132,7 @@ export function spawnEnemies(centre: V3, world: WorldQuery, bearing = Math.rando
     [90, -40],
     [150, -90],
   ];
-  combat.enemies = slots.slice(0, ENEMY_COUNT).map(([side, back]) => {
+  combat.enemies = slots.slice(0, ENEMY_COUNT).map(([side, back], index) => {
     // side/back are in the formation frame: forward = towards the centre, right = pilot's right.
     const fx = -dx;
     const fz = -dz;
@@ -131,7 +143,11 @@ export function spawnEnemies(centre: V3, world: WorldQuery, bearing = Math.rando
     s.engine = 1;
     s.gearDown = false;
     s.gear = 0;
-    return makePlane("enemy", ENEMY_TYPE, s);
+    const plane = makePlane("enemy", ENEMY_TYPE, s);
+    plane.side = index % 2 === 0 ? 1 : -1;
+    plane.response = 0.65 + index * 0.12;
+    plane.phase = index * 1.73 + Math.random() * 0.6;
+    return plane;
   });
   combat.phase = "battle";
 }
@@ -178,15 +194,79 @@ function gunLead(me: AircraftState, t: AircraftState) {
   );
 }
 
-/** Attack (or defend against) a target. Returns controls; sets p.firing. */
-function fight(p: AiPlane, target: AircraftState, threats: AircraftState[], world: WorldQuery, dt: number): Controls {
+/** Enemy pilots commit to a smoothed direction and move their sticks at bounded rates. */
+function pilotSteer(p: AiPlane, dir: V3, throttle: number, world: WorldQuery, dt: number, aimYaw = true): Controls {
+  if (p.role !== "enemy") return steer(p.ac, dir, throttle, world, aimYaw);
+  const k = 1 - Math.exp(-dt / p.response);
+  p.aim = norm(v3(
+    p.aim.x + (dir.x - p.aim.x) * k,
+    p.aim.y + (dir.y - p.aim.y) * k,
+    p.aim.z + (dir.z - p.aim.z) * k,
+  ));
+  const raw = steer(p.ac, p.aim, throttle, world, aimYaw);
+  const previous = p.controls;
+  return {
+    pitch: moveTowards(previous.pitch, clamp(raw.pitch, -ENEMY_HANDLING.pitch, ENEMY_HANDLING.pitch), ENEMY_HANDLING.pitchRate * dt),
+    roll: moveTowards(previous.roll, clamp(raw.roll, -ENEMY_HANDLING.roll, ENEMY_HANDLING.roll), ENEMY_HANDLING.rollRate * dt),
+    yaw: moveTowards(previous.yaw, clamp(raw.yaw, -ENEMY_HANDLING.yaw, ENEMY_HANDLING.yaw), ENEMY_HANDLING.yawRate * dt),
+    throttle: clamp(throttle, 0, 1),
+    assist: true,
+  };
+}
+
+/** Formation roles, lateral/vertical metres and trail distance for lead, wing, element lead, element wing. */
+const SQUAD_SLOTS: [number, number, number][] = [
+  [0, 35, 0],
+  [190, 135, 110],
+  [-230, 175, 240],
+  [250, 70, 160],
+];
+
+/** Independent squad arcs plus local separation; offsets melt away as a pilot enters gun range. */
+function squadAim(p: AiPlane, index: number, target: AircraftState, lead: V3, dist: number): V3 {
   const me = p.ac;
+  const slot = SQUAD_SLOTS[index] ?? SQUAD_SLOTS[0]!;
+  const right = rightOf(target);
+  const forward = forwardOf(target);
+  const wave = Math.sin(me.time * 0.22 + p.phase);
+  const lateral = slot[0] + wave * 35;
+  const vertical = slot[1] + Math.cos(me.time * 0.17 + p.phase) * 25;
+  const blend = smoothstep(350, 1200, dist);
+  const point = v3(
+    lead.x + (right.x * lateral - forward.x * slot[2]) * blend,
+    lead.y + vertical * blend - forward.y * slot[2] * blend,
+    lead.z + (right.z * lateral - forward.z * slot[2]) * blend,
+  );
+  let desired = norm(sub(point, me.pos));
+  for (const other of combat.enemies) {
+    if (other.id === p.id || !isAlive(other)) continue;
+    const separation = toward(other.ac.pos, me.pos);
+    if (separation.dist > 0.1 && separation.dist < 150) {
+      const push = (1 - separation.dist / 150) * 1.4;
+      desired = norm(v3(
+        desired.x + separation.dir.x * push,
+        desired.y + separation.dir.y * push,
+        desired.z + separation.dir.z * push,
+      ));
+    }
+  }
+  return desired;
+}
+
+/** Attack (or defend against) a target. Returns controls; sets p.firing. */
+function fight(p: AiPlane, target: AircraftState, threats: AircraftState[], world: WorldQuery, dt: number, squadIndex = -1): Controls {
+  const me = p.ac;
+  const enemy = p.role === "enemy";
   const { dir, dist } = toward(me.pos, target.pos);
-  // Someone on my tail and in guns range: break hard into him.
+  // Someone on my tail: enemies open into a broad, readable turn; the wingman breaks into him.
   for (const t of threats) {
     const away = toward(t.pos, me.pos);
-    if (away.dist < (p.role === "enemy" ? 250 : 550) && dot(forwardOf(t), away.dir) > 0.96 && dot(forwardOf(me), away.dir) > 0.3) {
+    if (away.dist < (enemy ? 220 : 550) && dot(forwardOf(t), away.dir) > 0.96 && dot(forwardOf(me), away.dir) > 0.3) {
       p.firing = false;
+      if (enemy) {
+        const r = rightOf(me);
+        return pilotSteer(p, norm(v3(r.x * p.side + away.dir.x * 0.25, 0.12, r.z * p.side + away.dir.z * 0.25)), 0.82, world, dt, false);
+      }
       return steer(me, norm(sub(t.pos, me.pos)), 1, world, false);
     }
   }
@@ -194,7 +274,7 @@ function fight(p: AiPlane, target: AircraftState, threats: AircraftState[], worl
   if (dist < 70) {
     p.firing = false;
     const r = rightOf(me);
-    return steer(me, norm(v3(r.x * p.side + dir.x * -0.3, 0.3, r.z * p.side + dir.z * -0.3)), 1, world, false);
+    return pilotSteer(p, norm(v3(r.x * p.side + dir.x * -0.3, enemy ? 0.18 : 0.3, r.z * p.side + dir.z * -0.3)), enemy ? 0.75 : 1, world, dt, false);
   }
   // Out of energy and no shot: extend in a shallow dive to get speed back.
   const off = Math.acos(Math.min(1, dot(forwardOf(me), dir)));
@@ -202,19 +282,19 @@ function fight(p: AiPlane, target: AircraftState, threats: AircraftState[], worl
     p.firing = false;
     const f = forwardOf(me);
     const h = Math.hypot(f.x, f.z) || 1;
-    return steer(me, norm(v3(f.x / h + dir.x * 0.3, -0.3, f.z / h + dir.z * 0.3)), 1, world, false);
+    return pilotSteer(p, norm(v3(f.x / h + dir.x * 0.3, -0.3, f.z / h + dir.z * 0.3)), 1, world, dt, false);
   }
   const lead = dist < 900 ? gunLead(me, target) : v3(target.pos.x + target.vel.x * 2, target.pos.y + target.vel.y * 2, target.pos.z + target.vel.z * 2);
   const aim = norm(sub(lead, me.pos));
+  const steeringAim = enemy && squadIndex >= 0 ? squadAim(p, squadIndex, target, lead, dist) : aim;
   // Closing too fast from behind: chop power so we don't overshoot.
   const closing = dot(sub(me.vel, target.vel), dir);
-  const throttle = dist < 300 && closing > 35 ? 0.35 : 1;
-  const c = steer(me, aim, throttle, world);
+  const throttle = dist < 300 && closing > 35 ? 0.35 : enemy ? 0.88 : 1;
+  const c = pilotSteer(p, steeringAim, throttle, world, dt);
 
-  // Trigger: only with the lead point under the gun line, in short bursts.
+  // Trigger: only with the real lead point under the gun line, in short bursts.
   const bore = qRotate(me.q, GUN_BORE);
-  const enemy = p.role === "enemy";
-  const onTarget = dist < (enemy ? ENEMY_GUNNERY.range : 650) && dot(norm(bore), aim) > Math.cos(0.035 + 4 / Math.max(dist, 1));
+  const onTarget = dist < (enemy ? ENEMY_GUNNERY.range : 650) && dot(norm(bore), aim) > Math.cos((enemy ? 0.055 : 0.035) + 4 / Math.max(dist, 1));
   if (p.burst > 0) p.burst -= dt;
   else if (p.rest > 0) p.rest -= dt;
   if (onTarget && p.burst <= 0 && p.rest <= 0) {
@@ -232,7 +312,7 @@ function flyWingman(p: AiPlane, player: Blue, world: WorldQuery, dt: number): Co
   if (me.onGround || agl < 40) {
     if (agl > 20) me.gearDown = false;
     p.firing = false;
-    if (me.onGround) return takeoff(me, RUNWAY.x, 44);
+    if (me.onGround) return takeoff(me, RUNWAY.x - 12, 44);
     const f = forwardOf(me);
     const h = Math.hypot(f.x, f.z) || 1;
     return steer(me, norm(v3(f.x / h, 0.14, f.z / h)), 1, world);
@@ -290,7 +370,7 @@ function flyEnemy(p: AiPlane, index: number, blues: Blue[], world: WorldQuery, d
   const t = preferred && preferred.alive ? preferred : alive[0];
   if (!t) return { pitch: 0, roll: 0, yaw: 0, throttle: 0.8, assist: true };
   p.target = t.id;
-  return fight(p, t.ac, alive.map((b) => b.ac), world, dt);
+  return fight(p, t.ac, alive.map((b) => b.ac), world, dt, index);
 }
 
 /** Shot-down aircraft: controls shot away, engine dead, rolling towards the ground. */
@@ -312,7 +392,9 @@ export function stepCombat(
   const agl = player.pos.y - surface(player.pos.x, player.pos.z);
 
   // ---- Spawn triggers -------------------------------------------------
-  if (combat.phase === "idle" && playerAlive && !player.onGround && agl > 8 && player.airspeed > 35) {
+  const runwayStartZ = RUNWAY.z - RUNWAY.halfLength + 70;
+  const runwayTravel = Math.hypot(player.pos.x - RUNWAY.x, player.pos.z - runwayStartZ);
+  if (combat.phase === "idle" && playerAlive && runwayTravel >= WINGMAN_SPAWN_DISTANCE) {
     spawnWingman(playerType);
   }
   const wm = combat.wingman;

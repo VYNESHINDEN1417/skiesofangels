@@ -2,10 +2,10 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { steer } from "./ai";
 import { stepAircraft } from "./aircraft";
 import { applyAirframe, type AircraftType } from "./airframes";
-import { combat, DAMAGE, ENEMY_GUNNERY, ENEMY_RANGE, HP, resetCombat, spawnEnemies, stepCombat, WINGMAN_FORMATION } from "./combat";
+import { combat, DAMAGE, ENEMY_GUNNERY, ENEMY_HANDLING, ENEMY_RANGE, HP, resetCombat, spawnEnemies, spawnWingman, stepCombat, WINGMAN_FORMATION, WINGMAN_SPAWN_DISTANCE } from "./combat";
 import { len, sub, v3 } from "./math";
 import { RUNWAY, surfaceHeight } from "./terrain";
-import { spawnInAir, WORLD } from "./world";
+import { spawnInAir, spawnOnRunway, WORLD } from "./world";
 
 const DT = 1 / 60;
 
@@ -34,24 +34,24 @@ describe("combat rules", () => {
     expect(HP.player).toBe(400);
   });
 
-  it("keeps the escort slot within 32 metres and delays breaking formation until 1.2 km", () => {
-    expect(WINGMAN_FORMATION).toEqual({ side: 25, back: 18, above: 3, engageRange: 1200 });
-    expect(Math.hypot(WINGMAN_FORMATION.side, WINGMAN_FORMATION.back, WINGMAN_FORMATION.above)).toBeLessThan(32);
+  it("keeps the escort 16 metres off the wing and delays breaking formation until 1.2 km", () => {
+    expect(WINGMAN_FORMATION).toEqual({ side: 16, back: 8, above: 1.5, engageRange: 1200 });
+    expect(Math.hypot(WINGMAN_FORMATION.side, WINGMAN_FORMATION.back, WINGMAN_FORMATION.above)).toBeLessThan(19);
   });
 
-  it("reduces enemy damage without weakening the player's or wingman's guns", () => {
-    expect(DAMAGE).toEqual({ player: 10, ai: 3, enemy: 2 });
+  it("further reduces enemy damage without weakening the player's or wingman's guns", () => {
+    expect(DAMAGE).toEqual({ player: 10, ai: 3, enemy: 0.75 });
   });
 
-  it("uses less accurate enemies with shorter bursts, longer pauses and shorter firing range", () => {
+  it("uses much less accurate enemies with shorter bursts, longer pauses and shorter firing range", () => {
     spawnEnemies(v3(0, 600, 0), WORLD, 0);
     for (const e of combat.enemies) {
-      expect(e.spread).toBeGreaterThanOrEqual(0.028);
-      expect(e.spread).toBeLessThan(0.04);
+      expect(e.spread).toBeGreaterThanOrEqual(0.04);
+      expect(e.spread).toBeLessThan(0.058);
     }
-    expect(ENEMY_GUNNERY.range).toBe(450);
-    expect(ENEMY_GUNNERY.burst + ENEMY_GUNNERY.burstVariation).toBeCloseTo(0.45);
-    expect(ENEMY_GUNNERY.rest).toBe(1.8);
+    expect(ENEMY_GUNNERY.range).toBe(380);
+    expect(ENEMY_GUNNERY.burst + ENEMY_GUNNERY.burstVariation).toBeCloseTo(0.24);
+    expect(ENEMY_GUNNERY.rest).toBe(2.6);
   });
 
   it("wingman spawns on the runway as the player's type with 200 health once the player is airborne", () => {
@@ -81,11 +81,17 @@ describe("combat rules", () => {
 
 describe("combat lifecycle", () => {
   beforeEach(() => { applyAirframe("p51"); resetCombat(); });
-  it("does not spawn a wingman while the player is still on the runway", () => {
-    const player = spawnInAir(300, 100);
-    player.onGround = true;
+  it("spawns the wingman at 30 metres of runway travel, not before", () => {
+    expect(WINGMAN_SPAWN_DISTANCE).toBe(30);
+    const player = spawnOnRunway();
+    player.pos.z += 29;
     stepCombat(DT, player, "p51", false, WORLD, surfaceHeight);
     expect(combat.wingman).toBeNull();
+    player.pos.z += 1;
+    stepCombat(DT, player, "p51", false, WORLD, surfaceHeight);
+    expect(combat.wingman).not.toBeNull();
+    expect(Math.abs((combat.wingman?.ac.pos.y ?? 0) - RUNWAY.height)).toBeLessThan(3);
+    expect(Math.abs((combat.wingman?.ac.pos.z ?? 0) - (RUNWAY.z - RUNWAY.halfLength + 70))).toBeLessThan(1);
   });
   it("waits for the wingman to be airborne before spawning four enemies", () => {
     const player = spawnInAir(300, 100);
@@ -111,6 +117,26 @@ describe("combat lifecycle", () => {
 });
 
 describe("AI flight", () => {
+  it("enemies fly independent, gentle curves with bounded stick movement", () => {
+    const player = spawnInAir(600, 120);
+    spawnWingman("p51");
+    if (combat.wingman) combat.wingman.ac = spawnInAir(600, 120);
+    spawnEnemies(player.pos, WORLD, 0);
+    stepCombat(DT, player, "p51", false, WORLD, surfaceHeight);
+    const signatures = new Set(combat.enemies.map((e) => `${e.controls.roll.toFixed(4)}:${e.controls.pitch.toFixed(4)}`));
+    expect(signatures.size).toBeGreaterThan(1);
+    const previous = combat.enemies.map((e) => ({ ...e.controls }));
+    stepCombat(DT, player, "p51", false, WORLD, surfaceHeight);
+    combat.enemies.forEach((e, index) => {
+      const before = previous[index];
+      if (!before) throw new Error("Missing previous enemy controls");
+      expect(Math.abs(e.controls.pitch)).toBeLessThanOrEqual(ENEMY_HANDLING.pitch);
+      expect(Math.abs(e.controls.roll)).toBeLessThanOrEqual(ENEMY_HANDLING.roll);
+      expect(Math.abs(e.controls.pitch - before.pitch)).toBeLessThanOrEqual(ENEMY_HANDLING.pitchRate * DT + 1e-6);
+      expect(Math.abs(e.controls.roll - before.roll)).toBeLessThanOrEqual(ENEMY_HANDLING.rollRate * DT + 1e-6);
+    });
+  });
+
   for (const type of ["p51", "j7w", "sanka"] as AircraftType[]) {
     it(`${type} wingman takes off and the enemies spawn`, () => {
       run(type, 60);
