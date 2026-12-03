@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { steer } from "./ai";
+import { AI_G_LIMIT, limitPilotPitch, recoverFromLoad, steer } from "./ai";
 import { stepAircraft } from "./aircraft";
 import { applyAirframe, type AircraftType } from "./airframes";
 import { combat, DAMAGE, ENEMY_GUNNERY, ENEMY_HANDLING, ENEMY_RANGE, HP, resetCombat, spawnEnemies, spawnWingman, stepCombat, WINGMAN_FORMATION, WINGMAN_SPAWN_DISTANCE } from "./combat";
@@ -117,6 +117,65 @@ describe("combat lifecycle", () => {
 });
 
 describe("AI flight", () => {
+  it("eases elevator pull above 2.5 G and unloads at the 3.5 G pilot limit", () => {
+    const ac = spawnInAir(900, 120);
+    const controls = { pitch: 0.6, roll: 0.5, yaw: 0, throttle: 0.8, assist: true };
+    ac.gLoad = 3;
+    expect(limitPilotPitch(ac, controls).pitch).toBeCloseTo(0.5);
+    ac.gLoad = 3.5;
+    expect(limitPilotPitch(ac, controls).pitch).toBe(0);
+    ac.gLoad = 4;
+    expect(limitPilotPitch(ac, controls).pitch).toBe(-0.25);
+    ac.gLoad = -2;
+    expect(limitPilotPitch(ac, { ...controls, pitch: -0.5 }).pitch).toBe(0.25);
+  });
+
+  it("holds level recovery for four settled seconds then resumes normal steering", () => {
+    const ac = spawnInAir(1500, 120);
+    ac.vel.y = 0;
+    const controls = { pitch: 0.6, roll: 0.5, yaw: 0.3, throttle: 1, assist: true };
+    const state = { remaining: 0 };
+    ac.gLoad = AI_G_LIMIT.max;
+    recoverFromLoad(ac, controls, state, WORLD, DT);
+    expect(state.remaining).toBe(4);
+    ac.gLoad = 1;
+    const recovery = recoverFromLoad(ac, controls, state, WORLD, 2);
+    expect(state.remaining).toBe(2);
+    expect(Math.abs(recovery.roll)).toBeLessThan(0.05);
+    expect(recovery.throttle).toBe(0.85);
+    recoverFromLoad(ac, controls, state, WORLD, 2);
+    expect(state.remaining).toBe(0);
+    expect(recoverFromLoad(ac, controls, state, WORLD, DT)).toEqual(controls);
+  });
+
+  it("applies recovery to both wingman and enemies and stops their firing", () => {
+    resetCombat();
+    const player = spawnInAir(1500, 120);
+    spawnWingman("p51");
+    const wm = combat.wingman;
+    if (!wm) throw new Error("Missing wingman");
+    wm.ac = spawnInAir(1500, 120);
+    spawnEnemies(player.pos, WORLD, 0);
+    for (const p of [wm, ...combat.enemies]) { p.ac.gLoad = 4; p.burst = 1; }
+    stepCombat(DT, player, "p51", false, WORLD, surfaceHeight);
+    for (const p of [wm, ...combat.enemies]) {
+      expect(p.loadRecovery.remaining).toBeGreaterThanOrEqual(4);
+      expect(p.firing).toBe(false);
+      expect(p.controls.pitch).toBeLessThanOrEqual(0);
+    }
+  });
+
+  it("does not block takeoff or emergency terrain avoidance", () => {
+    const ac = spawnOnRunway();
+    ac.gLoad = 4;
+    const controls = { pitch: 0.55, roll: 0, yaw: 0, throttle: 1, assist: true };
+    const state = { remaining: 2 };
+    expect(recoverFromLoad(ac, controls, state, WORLD, DT)).toEqual(controls);
+    expect(state.remaining).toBe(0);
+    ac.onGround = false;
+    expect(recoverFromLoad(ac, controls, state, WORLD, DT)).toEqual(controls);
+  });
+
   it("enemies fly independent, gentle curves with bounded stick movement", () => {
     const player = spawnInAir(600, 120);
     spawnWingman("p51");

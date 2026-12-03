@@ -20,6 +20,42 @@ export const PILOT = {
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
+/** Pilot tolerance, not an artificial clamp on the aircraft's physics. */
+export const AI_G_LIMIT = { ease: 2.5, max: 3.5, min: -1.5, recovery: 4, settled: 1.6 };
+export interface LoadRecovery { remaining: number }
+
+/** Feedback at each physics tick unloads the elevator before the next force calculation. */
+export function limitPilotPitch(ac: AircraftState, controls: Controls): Controls {
+  if (ac.onGround) return controls;
+  const pullCap = clamp((AI_G_LIMIT.max - ac.gLoad) / (AI_G_LIMIT.max - AI_G_LIMIT.ease), -0.25, 1);
+  const pushCap = clamp((AI_G_LIMIT.min - ac.gLoad) / 1.5, -1, 0.25);
+  return { ...controls, pitch: clamp(controls.pitch, pushCap, pullCap) };
+}
+
+/** High load breaks the attack into a short, wings-level recovery along the current heading. */
+export function recoverFromLoad(ac: AircraftState, controls: Controls, state: LoadRecovery, world: WorldQuery, dt: number, variation = 0): Controls {
+  if (ac.onGround) { state.remaining = 0; return controls; }
+  if (ac.gLoad >= AI_G_LIMIT.max || ac.gLoad <= AI_G_LIMIT.min) {
+    state.remaining = Math.max(state.remaining, AI_G_LIMIT.recovery + variation);
+  }
+  const safe = clearance(ac, world);
+  // Terrain avoidance takes priority over comfort, including during recovery.
+  if (safe.ahead < PILOT.floor || safe.now < PILOT.floor * 0.6) return controls;
+  if (state.remaining > 0) {
+    if (Math.abs(ac.gLoad) <= AI_G_LIMIT.settled) state.remaining = Math.max(0, state.remaining - dt);
+    const f = forwardOf(ac);
+    const h = Math.hypot(f.x, f.z);
+    const dir = h > 0.01 ? v3(f.x / h, 0, f.z / h) : norm(v3(ac.vel.x, 0, ac.vel.z));
+    const level = steer(ac, dir, 0.85, world, false);
+    // atan2, unlike asin(bankAngle), also rights an inverted aircraft.
+    const up = qRotate(ac.q, v3(0, 1, 0));
+    const left = qRotate(ac.q, v3(1, 0, 0));
+    level.roll = clamp(-Math.atan2(left.y, up.y) * PILOT.rollGain - ac.w.z * PILOT.rollDamp, -0.55, 0.55);
+    return limitPilotPitch(ac, level);
+  }
+  return limitPilotPitch(ac, controls);
+}
+
 /** Height above ground or water at the aircraft and a few seconds ahead (the lower). */
 export function clearance(ac: AircraftState, world: WorldQuery) {
   const surf = (x: number, z: number) => Math.max(world.groundHeight(x, z), world.waterLevel);

@@ -1,7 +1,7 @@
 // Wingman + enemy flight: spawning, AI decisions, damage. Pure TypeScript.
 // Every AI aircraft is flown by the same flight model as the player; profiles other
 // than the player's are swapped in only while those aircraft are stepped.
-import { steer, takeoff, toward, forwardOf, rightOf } from "./ai";
+import { steer, takeoff, toward, forwardOf, rightOf, recoverFromLoad, limitPilotPitch, clearance, PILOT, type LoadRecovery } from "./ai";
 import { createAircraft, stepAircraft, type AircraftState, type Controls, type WorldQuery } from "./aircraft";
 import { applyAirframe, profileGuns, type AircraftType } from "./airframes";
 import { bullets, fireGuns, GUN_BORE, GUNS, moveBullets, MUZZLE_SPEED, newGunner, playerGunner, type Bullet, type Gunner, type Team } from "./bullets";
@@ -56,6 +56,7 @@ export interface AiPlane {
   aim: V3;
   response: number;
   phase: number;
+  loadRecovery: LoadRecovery;
 }
 
 /** The player as a combat participant (state lives in runtime). */
@@ -108,6 +109,7 @@ function makePlane(role: Role, type: AircraftType, ac: AircraftState): AiPlane {
     aim: forwardOf(ac),
     response: 0.65 + Math.random() * 0.2,
     phase: Math.random() * Math.PI * 2,
+    loadRecovery: { remaining: 0 },
   };
 }
 
@@ -225,7 +227,7 @@ const SQUAD_SLOTS: [number, number, number][] = [
 /** Independent squad arcs plus local separation; offsets melt away as a pilot enters gun range. */
 function squadAim(p: AiPlane, index: number, target: AircraftState, lead: V3, dist: number): V3 {
   const me = p.ac;
-  const slot = SQUAD_SLOTS[index] ?? SQUAD_SLOTS[0]!;
+  const slot = SQUAD_SLOTS[index] ?? [0, 35, 0];
   const right = rightOf(target);
   const forward = forwardOf(target);
   const wave = Math.sin(me.time * 0.22 + p.phase);
@@ -420,6 +422,12 @@ export function stepCombat(
   });
   if (wm && wm.hp <= 0) wm.firing = false;
 
+  for (const p of aiPlanes()) {
+    if (!isAlive(p)) continue;
+    p.controls = recoverFromLoad(p.ac, p.controls, p.loadRecovery, world, dt, (1 + Math.sin(p.phase)) * 0.75);
+    if (p.loadRecovery.remaining > 0) { p.firing = false; p.burst = 0; }
+  }
+
   // ---- Physics: same flight model, each type's profile swapped in ---------
   const planes = aiPlanes();
   const types = new Set(planes.map((p) => p.type));
@@ -430,7 +438,10 @@ export function stepCombat(
       if (p.type !== type || p.ac.crashed) continue;
       p.acc += dt;
       while (p.acc >= H) {
-        stepAircraft(p.ac, p.controls, world, H);
+        const safe = clearance(p.ac, world);
+        const limited = p.hp > 0 && safe.ahead >= PILOT.floor && safe.now >= PILOT.floor * 0.6
+          ? limitPilotPitch(p.ac, p.controls) : p.controls;
+        stepAircraft(p.ac, limited, world, H);
         p.acc -= H;
         if (p.ac.crashed) break;
       }

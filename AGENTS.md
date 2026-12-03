@@ -30,3 +30,4 @@
 - Tracers (`scene/Tracers.tsx`) deposit smoke pieces in world space from each round's muzzle `origin`; ripples, widening and age fade run in the vertex shader so the CPU only writes a ring of piece endpoints.
 - Combat advances once in the Stepper after player physics; resetAircraft clears combat, and fixed AiAircraft slots draw independently rigged pristine model copies, so AI never mutates the player's rig or survives a new flight. Menu/replay freeze combat and hide AI models; replay currently records only the player.
 - Dev-only `__game.combat` exposes live combat and `combatSim(seconds)` accelerates the same combat step with a cautious player pilot for takeoff-to-battle checks.
+- AI G-load recovery lives in the pure pilot helpers with per-aircraft timers and elevator feedback at each physics tick; terrain escape takes priority so recovery never replaces physics or sacrifices ground clearance.
