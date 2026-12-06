@@ -31,4 +31,5 @@
 - Combat advances once in the Stepper after player physics; resetAircraft clears combat, and fixed AiAircraft slots draw independently rigged pristine model copies, so AI never mutates the player's rig or survives a new flight. Menu/replay freeze combat and hide AI models; replay currently records only the player.
 - Dev-only `__game.combat` exposes live combat and `combatSim(seconds)` accelerates the same combat step with a cautious player pilot for takeoff-to-battle checks.
 - AI G-load recovery lives in the pure pilot helpers with per-aircraft timers and elevator feedback at each physics tick; terrain escape takes priority so recovery never replaces physics or sacrifices ground clearance.
-- Cloud carve thresholds and fade timing live in pure `sim/clouds.ts`; `scene/Atmosphere.tsx` owns low-poly rendering and world-space shard instances.
+- Clouds use the original static low-poly field in `scene/Atmosphere.tsx`; only add carving or dissolution when explicitly requested.
+- Road routes and terrain-aware placement belong in pure `sim/roads.ts`; `scene/Roads.tsx` renders their instanced roadside infrastructure.

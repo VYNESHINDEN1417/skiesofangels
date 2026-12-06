@@ -9,6 +9,7 @@ import {
   RUNWAY,
   WATER_LEVEL,
 } from "./terrain";
+import { noise2 } from "./noise";
 
 export const TREE_CONIFER = 0;
 export const TREE_PINE = 1;
@@ -23,14 +24,20 @@ export interface ChunkScatter {
   houseCount: number;
 }
 
-const TREE_SPACING = 40;
+const TREE_SPACING = 28;
 const TREE_STRIDE = 7;
 const HOUSE_STRIDE = 8;
+export const FORESTED_PEAK_FRACTION = 0.7;
+
+/** Deterministic broad mountain bands: most ranges keep trees up to their crests. */
+export function isForestedMountain(x: number, z: number) {
+  return hash01(Math.floor(x / 6000), Math.floor(z / 6000), 33) < FORESTED_PEAK_FRACTION;
+}
 
 const nearAirfield = (x: number, z: number, margin: number) =>
   Math.abs(x - RUNWAY.x) < 260 + margin && Math.abs(z - RUNWAY.z) < RUNWAY.halfLength + 300 + margin;
 
-function villageCenter(cx: number, cz: number): { x: number; z: number } | null {
+export function settlementCenter(cx: number, cz: number): { x: number; z: number } | null {
   if (hash01(cx, cz, 9) > 0.42) return null;
   const x = (cx + 0.2 + 0.6 * hash01(cx, cz, 10)) * CHUNK_SIZE;
   const z = (cz + 0.2 + 0.6 * hash01(cx, cz, 11)) * CHUNK_SIZE;
@@ -43,7 +50,7 @@ function villageCenter(cx: number, cz: number): { x: number; z: number } | null 
 }
 
 export function scatterChunk(cx: number, cz: number, treeDensity: number): ChunkScatter {
-  const village = villageCenter(cx, cz);
+  const village = settlementCenter(cx, cz);
 
   // Houses
   const houses: number[] = [];
@@ -81,15 +88,20 @@ export function scatterChunk(cx: number, cz: number, treeDensity: number): Chunk
         const x = (gi + 0.1 + 0.8 * hash01(gi, gj, 1)) * TREE_SPACING;
         const z = (gj + 0.1 + 0.8 * hash01(gi, gj, 2)) * TREE_SPACING;
         const dens = forestDensity(x, z);
-        let p = (0.025 + dens * 0.85) * treeDensity;
+        const forestedMountain = isForestedMountain(x, z);
+        const mountainDensity = forestedMountain && groundHeight(x, z) > 420 ? Math.max(dens, 0.55) : dens;
+        const grove = noise2(x * 0.0021 + 13, z * 0.0021 - 8);
+        const cluster = Math.max(0, Math.min(1, (grove + 0.24) / 0.48));
+        let p = Math.min(1, (0.025 + mountainDensity * 0.85) * treeDensity * cluster * 2.1);
         if (hash01(gi, gj, 3) > p) continue;
         if (nearAirfield(x, z, 0)) continue;
         if (village && Math.hypot(x - village.x, z - village.z) < 230) continue;
         const h = groundHeight(x, z);
         if (h < WATER_LEVEL + 3 || h > 1150) continue;
-        p = h > 750 ? 1 - (h - 750) / 400 : 1;
-        if (hash01(gi, gj, 4) > p) continue;
-        if (groundNormal(x, z).y < 0.78) continue;
+        const timberline = forestedMountain ? 1750 : 850;
+        const timberChance = h > timberline - 140 ? Math.max(0, (timberline - h) / 140) : 1;
+        if (hash01(gi, gj, 4) > timberChance) continue;
+        if (groundNormal(x, z).y < (forestedMountain ? 0.68 : 0.78)) continue;
         const r = hash01(gi, gj, 5);
         let type: number;
         if (h > 420) type = r < 0.6 ? TREE_CONIFER : TREE_PINE;
