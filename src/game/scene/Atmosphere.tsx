@@ -2,7 +2,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { runtime } from "../runtime";
-import { CLOUD_DETAIL, useSettings } from "../settings";
+import { CLOUD_DETAIL, useGameUi, useSettings } from "../settings";
 import {
   cloudFragmentOpacity,
   cloudTerminationOpacity,
