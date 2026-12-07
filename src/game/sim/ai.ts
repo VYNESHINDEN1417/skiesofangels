@@ -21,7 +21,7 @@ export const PILOT = {
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** Pilot tolerance, not an artificial clamp on the aircraft's physics. */
-export const AI_G_LIMIT = { ease: 2.5, max: 3.5, min: -1.5, recovery: 4, settled: 1.6 };
+export const AI_G_LIMIT = { ease: 4.5, max: 6, min: -2.5, recovery: 1.2, settled: 2.2 };
 export interface LoadRecovery { remaining: number }
 
 /** Feedback at each physics tick unloads the elevator before the next force calculation. */

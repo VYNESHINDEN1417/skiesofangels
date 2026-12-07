@@ -20,9 +20,9 @@ export const DAMAGE = { player: 10, ai: 3, enemy: 0.75 };
 /** Runway travel before the wingman appears (m). */
 export const WINGMAN_SPAWN_DISTANCE = 30;
 export const WINGMAN_FORMATION = { side: 16, back: 8, above: 1.5, engageRange: 1200 };
-export const ENEMY_GUNNERY = { spread: 0.04, spreadVariation: 0.018, range: 380, burst: 0.14, burstVariation: 0.1, rest: 2.6, restVariation: 1.4 };
+export const ENEMY_GUNNERY = { spread: 0.06, spreadVariation: 0.02, range: 380, burst: 0.14, burstVariation: 0.1, rest: 3.8, restVariation: 1.2 };
 /** Gentle enemy handling: wide, readable curves instead of synchronised snap turns. */
-export const ENEMY_HANDLING = { pitch: 0.6, roll: 0.72, yaw: 0.65, pitchRate: 1.4, rollRate: 1.8, yawRate: 2 };
+export const ENEMY_HANDLING = { pitch: 0.5, roll: 0.55, yaw: 0.55, pitchRate: 1, rollRate: 1.2, yawRate: 1.4 };
 /** Hit sphere around each aircraft (m). */
 export const HIT_RADIUS = 5;
 /** Wingman counts as airborne (enemies may spawn) above this height (m). */
@@ -107,7 +107,7 @@ function makePlane(role: Role, type: AircraftType, ac: AircraftState): AiPlane {
     spread: role === "wingman" ? 0.008 : ENEMY_GUNNERY.spread + Math.random() * ENEMY_GUNNERY.spreadVariation,
     side: 1,
     aim: forwardOf(ac),
-    response: 0.65 + Math.random() * 0.2,
+    response: role === "enemy" ? 1 + Math.random() * 0.25 : 0.65 + Math.random() * 0.2,
     phase: Math.random() * Math.PI * 2,
     loadRecovery: { remaining: 0 },
   };
@@ -147,7 +147,7 @@ export function spawnEnemies(centre: V3, world: WorldQuery, bearing = Math.rando
     s.gear = 0;
     const plane = makePlane("enemy", ENEMY_TYPE, s);
     plane.side = index % 2 === 0 ? 1 : -1;
-    plane.response = 0.65 + index * 0.12;
+    plane.response = 1 + index * 0.12;
     plane.phase = index * 1.73 + Math.random() * 0.6;
     return plane;
   });
@@ -424,7 +424,7 @@ export function stepCombat(
 
   for (const p of aiPlanes()) {
     if (!isAlive(p)) continue;
-    p.controls = recoverFromLoad(p.ac, p.controls, p.loadRecovery, world, dt, (1 + Math.sin(p.phase)) * 0.75);
+    p.controls = recoverFromLoad(p.ac, p.controls, p.loadRecovery, world, dt, (1 + Math.sin(p.phase)) * 0.15);
     if (p.loadRecovery.remaining > 0) { p.firing = false; p.burst = 0; }
   }
 

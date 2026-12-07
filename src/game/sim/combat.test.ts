@@ -43,15 +43,18 @@ describe("combat rules", () => {
     expect(DAMAGE).toEqual({ player: 10, ai: 3, enemy: 0.75 });
   });
 
-  it("uses much less accurate enemies with shorter bursts, longer pauses and shorter firing range", () => {
+  it("uses less accurate enemies with slower reflexes, wider turns and longer firing pauses", () => {
     spawnEnemies(v3(0, 600, 0), WORLD, 0);
     for (const e of combat.enemies) {
-      expect(e.spread).toBeGreaterThanOrEqual(0.04);
-      expect(e.spread).toBeLessThan(0.058);
+      expect(e.spread).toBeGreaterThanOrEqual(0.06);
+      expect(e.spread).toBeLessThan(0.08);
+      expect(e.response).toBeGreaterThanOrEqual(1);
+      expect(e.response).toBeLessThan(1.36);
     }
     expect(ENEMY_GUNNERY.range).toBe(380);
     expect(ENEMY_GUNNERY.burst + ENEMY_GUNNERY.burstVariation).toBeCloseTo(0.24);
-    expect(ENEMY_GUNNERY.rest).toBe(2.6);
+    expect(ENEMY_GUNNERY.rest).toBe(3.8);
+    expect(ENEMY_HANDLING).toEqual({ pitch: 0.5, roll: 0.55, yaw: 0.55, pitchRate: 1, rollRate: 1.2, yawRate: 1.4 });
   });
 
   it("wingman spawns on the runway as the player's type with 200 health once the player is airborne", () => {
@@ -117,34 +120,32 @@ describe("combat lifecycle", () => {
 });
 
 describe("AI flight", () => {
-  it("eases elevator pull above 2.5 G and unloads at the 3.5 G pilot limit", () => {
+  it("eases elevator pull above 4.5 G and unloads at the 6 G pilot limit", () => {
     const ac = spawnInAir(900, 120);
     const controls = { pitch: 0.6, roll: 0.5, yaw: 0, throttle: 0.8, assist: true };
-    ac.gLoad = 3;
+    ac.gLoad = 5.25;
     expect(limitPilotPitch(ac, controls).pitch).toBeCloseTo(0.5);
-    ac.gLoad = 3.5;
+    ac.gLoad = 6;
     expect(limitPilotPitch(ac, controls).pitch).toBe(0);
-    ac.gLoad = 4;
+    ac.gLoad = 7;
     expect(limitPilotPitch(ac, controls).pitch).toBe(-0.25);
-    ac.gLoad = -2;
+    ac.gLoad = -3;
     expect(limitPilotPitch(ac, { ...controls, pitch: -0.5 }).pitch).toBe(0.25);
   });
 
-  it("holds level recovery for four settled seconds then resumes normal steering", () => {
+  it("uses a brief level recovery then resumes normal steering", () => {
     const ac = spawnInAir(1500, 120);
     ac.vel.y = 0;
     const controls = { pitch: 0.6, roll: 0.5, yaw: 0.3, throttle: 1, assist: true };
     const state = { remaining: 0 };
     ac.gLoad = AI_G_LIMIT.max;
     recoverFromLoad(ac, controls, state, WORLD, DT);
-    expect(state.remaining).toBe(4);
+    expect(state.remaining).toBe(1.2);
     ac.gLoad = 1;
     const recovery = recoverFromLoad(ac, controls, state, WORLD, 2);
-    expect(state.remaining).toBe(2);
+    expect(state.remaining).toBe(0);
     expect(Math.abs(recovery.roll)).toBeLessThan(0.05);
     expect(recovery.throttle).toBe(0.85);
-    recoverFromLoad(ac, controls, state, WORLD, 2);
-    expect(state.remaining).toBe(0);
     expect(recoverFromLoad(ac, controls, state, WORLD, DT)).toEqual(controls);
   });
 
@@ -156,10 +157,10 @@ describe("AI flight", () => {
     if (!wm) throw new Error("Missing wingman");
     wm.ac = spawnInAir(1500, 120);
     spawnEnemies(player.pos, WORLD, 0);
-    for (const p of [wm, ...combat.enemies]) { p.ac.gLoad = 4; p.burst = 1; }
+    for (const p of [wm, ...combat.enemies]) { p.ac.gLoad = AI_G_LIMIT.max + 0.5; p.burst = 1; }
     stepCombat(DT, player, "p51", false, WORLD, surfaceHeight);
     for (const p of [wm, ...combat.enemies]) {
-      expect(p.loadRecovery.remaining).toBeGreaterThanOrEqual(4);
+      expect(p.loadRecovery.remaining).toBeGreaterThanOrEqual(AI_G_LIMIT.recovery);
       expect(p.firing).toBe(false);
       expect(p.controls.pitch).toBeLessThanOrEqual(0);
     }
